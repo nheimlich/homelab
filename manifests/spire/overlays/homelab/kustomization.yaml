@@ -5,5 +5,5 @@ resources:
 patches:
   - path: patches/agent-daemonset-tolerations.yaml
   - path: patches/csi-daemonset-tolerations.yaml
-  - path: patches/server-pvc-storageclass.yaml
   - path: patches/resources.yaml
+  - path: patches/server-pvc-storageclass.yaml
