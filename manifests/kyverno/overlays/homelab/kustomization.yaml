@@ -3,3 +3,9 @@ kind: Kustomization
 resources:
   - ../../components/3.10.0
   - resources
+patches:
+  - path: patches/policy-exclusions.yaml
+    target:
+      group: policies.kyverno.io
+      version: v1
+      kind: ValidatingPolicy

@@ -17,7 +17,7 @@ if ! container cluster list | awk 'NR>1 {print $1}' | grep -qx "${CLUSTER}"; the
 fi
 
 echo "=== [2/9] Tier 1: local-path + metrics-server ==="
-k apply --server-side -k "${REPO_ROOT}/manifests/local-path/components/v0.0.39"
+k apply --server-side -f "https://raw.githubusercontent.com/rancher/local-path-provisioner/v0.0.39/deploy/local-path-storage.yaml"
 k patch storageclass local-path -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}' >/dev/null
 k apply --server-side -k "${REPO_ROOT}/manifests/metrics-server/components/v0.9.2"
 if ! k -n kube-system get deploy metrics-server -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q kubelet-insecure-tls; then

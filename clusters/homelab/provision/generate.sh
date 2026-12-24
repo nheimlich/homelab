@@ -33,7 +33,7 @@ rm -f "${JWKS_TMP}"
 
 generate_configs() {
   mkdir -p configs/patches
-  talosctl gen config k8s.nhlabs.local --with-secrets secrets.yaml https://"${network}${lbvip}":6443 --force --additional-sans \
+  talosctl gen config "${cluster_name}" --with-secrets secrets.yaml https://"${network}${lbvip}":6443 --force --additional-sans \
     "${network}"111,"${network}"112,"${network}"113,sol,clu,ion,sol.nhlabs.local,clu.nhlabs.local,ion.nhlabs.local --with-docs=false \
     --install-image "${image}" --kubernetes-version "${kubernetes_version}" --output-types controlplane -o controlplane.yaml
   for pair in "${stat_data[@]}"; do

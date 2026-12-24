@@ -1,8 +1,9 @@
 terraform {
   required_providers {
     google = {
-      source  = "hashicorp/google"
-      version = "7.23.0"
+      source                = "hashicorp/google"
+      version               = "8.12.0"
+      configuration_aliases = [google.bootstrap]
     }
   }
 }
@@ -16,10 +17,6 @@ data "google_billing_account" "acct" {
 
 resource "random_id" "id" {
   byte_length = 8
-}
-
-provider "google" {
-  alias = "bootstrap"
 }
 
 resource "google_project" "homelab" {
@@ -140,6 +137,20 @@ resource "google_secret_manager_secret_iam_binding" "homelab_app_secrets_eso" {
   members   = [local.eso_principal]
 }
 
+resource "google_secret_manager_secret" "okd_pull_secret" {
+  project   = google_project.homelab.project_id
+  secret_id = "okd-pull-secret"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "okd_pull_secret" {
+  secret      = google_secret_manager_secret.okd_pull_secret.id
+  secret_data = file("${path.module}/../../secrets/okd-pull-secret.json")
+}
+
 
 resource "google_monitoring_notification_channel" "budget_email" {
   project      = google_project.homelab.project_id
@@ -163,7 +174,7 @@ resource "google_billing_budget" "homelab" {
   }
 
   budget_filter {
-    projects = [google_project.homelab.id]
+    projects = ["projects/${google_project.homelab.number}"]
   }
 
   threshold_rules {

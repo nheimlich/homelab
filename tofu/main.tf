@@ -1,4 +1,14 @@
 terraform {
+  required_providers {
+    google = {
+      source  = "hashicorp/google"
+      version = "8.12.0"
+    }
+    github = {
+      source  = "integrations/github"
+      version = "~> 6.0"
+    }
+  }
   backend "local" {
     path = "./.ic_state/homelab/terraform.tfstate"
   }
@@ -10,7 +20,12 @@ module "github" {
 
 module "gcp" {
   source = "./gcp"
+  providers = {
+    google.bootstrap = google
+  }
 }
+
+provider "google" {}
 
 provider "github" {}
 

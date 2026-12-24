@@ -1,0 +1,35 @@
+- op: add
+  path: /spec/matchConstraints/namespaceSelector
+  value:
+    matchExpressions:
+      - key: kubernetes.io/metadata.name
+        operator: NotIn
+        values:
+          - kube-system
+          - kube-public
+          - kube-node-lease
+          - opentelemetry
+          - spire-system
+          - cert-manager
+          - cnpg-system
+          - kyverno
+          - envoy-gateway-system
+          - rook-ceph
+          - kubevirt
+          - cdi
+          - spegel
+          - victoria-metrics
+          - victoria-logs
+          - database
+          - argocd
+          - external-dns
+          - external-secrets
+          - pipelines-as-code
+          - tekton-pipelines
+          - tekton-pipelines-resolvers
+          - velero
+          - zot
+          - talos-ha
+          - talos-sno
+          - okd-ha
+          - okd-sno

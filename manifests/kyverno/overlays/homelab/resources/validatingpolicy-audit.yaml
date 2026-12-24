@@ -1,9 +1,9 @@
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:
-  name: drop-all-capabilities
+  name: require-drop-all-capabilities
   annotations:
-    policies.kyverno.io/title: Drop All Capabilities
+    policies.kyverno.io/title: Require Drop ALL Capabilities
     policies.kyverno.io/category: Pod Security Standards (Restricted)
     policies.kyverno.io/severity: medium
 spec:
@@ -13,38 +13,6 @@ spec:
     background:
       enabled: true
   matchConstraints:
-    namespaceSelector:
-      matchExpressions:
-        - key: kubernetes.io/metadata.name
-          operator: NotIn
-          values:
-            - kube-system
-            - kube-public
-            - kube-node-lease
-            - opentelemetry
-            - spire-system
-            - cert-manager
-            - cnpg-system
-            - kyverno
-            - envoy-gateway-system
-            - rook-ceph
-            - kubevirt
-            - cdi
-            - spegel
-            - victoria-metrics
-            - victoria-logs
-            - database
-            - argocd
-            - external-dns
-            - external-secrets
-            - pipelines-as-code
-            - tekton-pipelines
-            - tekton-pipelines-resolvers
-            - velero
-            - zot
-            - talos
-            - okd
-            - talos-sno
     resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]
@@ -69,38 +37,6 @@ spec:
     background:
       enabled: true
   matchConstraints:
-    namespaceSelector:
-      matchExpressions:
-        - key: kubernetes.io/metadata.name
-          operator: NotIn
-          values:
-            - kube-system
-            - kube-public
-            - kube-node-lease
-            - opentelemetry
-            - spire-system
-            - cert-manager
-            - cnpg-system
-            - kyverno
-            - envoy-gateway-system
-            - rook-ceph
-            - kubevirt
-            - cdi
-            - spegel
-            - victoria-metrics
-            - victoria-logs
-            - database
-            - argocd
-            - external-dns
-            - external-secrets
-            - pipelines-as-code
-            - tekton-pipelines
-            - tekton-pipelines-resolvers
-            - velero
-            - zot
-            - talos
-            - okd
-            - talos-sno
     resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]
@@ -125,38 +61,6 @@ spec:
     background:
       enabled: true
   matchConstraints:
-    namespaceSelector:
-      matchExpressions:
-        - key: kubernetes.io/metadata.name
-          operator: NotIn
-          values:
-            - kube-system
-            - kube-public
-            - kube-node-lease
-            - opentelemetry
-            - spire-system
-            - cert-manager
-            - cnpg-system
-            - kyverno
-            - envoy-gateway-system
-            - rook-ceph
-            - kubevirt
-            - cdi
-            - spegel
-            - victoria-metrics
-            - victoria-logs
-            - database
-            - argocd
-            - external-dns
-            - external-secrets
-            - pipelines-as-code
-            - tekton-pipelines
-            - tekton-pipelines-resolvers
-            - velero
-            - zot
-            - talos
-            - okd
-            - talos-sno
     resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]
