@@ -68,7 +68,7 @@ gcloud secrets versions access latest --secret=cloudflare-token \
 ## Files
 
 - `tofu/gcp/main.tf` — project, WIF pool/provider, GSM secrets, IAM, budget (state: `tofu/.ic_state/homelab/`)
-- `clusters/types/talos/provision/config.sh` — `oidc_issuer`, `wif_audience`
-- `clusters/types/talos/provision/generate.sh` — apiserver flags + bootstrap-install job
+- `clusters/homelab/provision/config.sh` — `oidc_issuer`, `wif_audience`
+- `clusters/homelab/provision/generate.sh` — apiserver flags + bootstrap-install job
 - `manifests/external-secrets/overlays/homelab/resources/clustersecretstore.yaml` — the store
 - `secrets/` (gitignored) — local copies; `scripts/seed-secrets.sh` (gitignored) regenerates from 1Password + pushes JWKS to the site repo
