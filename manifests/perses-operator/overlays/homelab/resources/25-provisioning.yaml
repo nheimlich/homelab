@@ -59,3 +59,253 @@ stringData:
             kind: HTTPProxy
             spec:
               url: http://victoria-logs-victoria-logs-single-server.victoria-logs.svc.cluster.local:9428
+  dash-cluster.yaml: |
+    kind: Dashboard
+    metadata:
+      name: cluster-overview
+      project: perses
+    spec:
+      display:
+        name: Cluster Metrics & Logs
+        description: Live Kubernetes metrics (VictoriaMetrics) and logs (VictoriaLogs)
+      duration: 1h
+      refreshInterval: 30s
+      variables: []
+      panels:
+        nodesReady:
+          kind: Panel
+          spec:
+            display:
+              name: Nodes Ready
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum(kube_node_status_condition{condition="Ready",status="true"})
+        runningPods:
+          kind: Panel
+          spec:
+            display:
+              name: Running Pods
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum(kube_pod_status_phase{phase="Running"})
+        restarts1h:
+          kind: Panel
+          spec:
+            display:
+              name: Container Restarts (1h)
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: round(sum(increase(kube_pod_container_status_restarts_total[1h])))
+        targetsUp:
+          kind: Panel
+          spec:
+            display:
+              name: Scrape Targets Up
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum(up)
+        podsByPhase:
+          kind: Panel
+          spec:
+            display:
+              name: Pods by Phase
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum by (phase) (kube_pod_status_phase)
+                      seriesNameFormat: "{{phase}}"
+        otelMemory:
+          kind: Panel
+          spec:
+            display:
+              name: OTel Collector Memory (RSS)
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: bytes
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: otelcol_process_memory_rss
+                      seriesNameFormat: "{{instance}}"
+        logVolume:
+          kind: Panel
+          spec:
+            display:
+              name: Log Volume by Namespace
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: VictoriaLogsTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: VictoriaLogsDatasource
+                        name: victorialogs
+                      query: "* | stats by (k8s.namespace.name) count() as logs"
+        recentLogs:
+          kind: Panel
+          spec:
+            display:
+              name: Recent Logs
+            plugin:
+              kind: LogsTable
+              spec: {}
+            queries:
+              - kind: LogQuery
+                spec:
+                  plugin:
+                    kind: VictoriaLogsLogQuery
+                    spec:
+                      datasource:
+                        kind: VictoriaLogsDatasource
+                        name: victorialogs
+                      query: "*"
+      layouts:
+        - kind: Grid
+          spec:
+            display:
+              title: Cluster Overview
+              collapse:
+                open: true
+            items:
+              - x: 0
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/nodesReady"
+              - x: 6
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/runningPods"
+              - x: 12
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/restarts1h"
+              - x: 18
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/targetsUp"
+        - kind: Grid
+          spec:
+            display:
+              title: Metrics
+              collapse:
+                open: true
+            items:
+              - x: 0
+                y: 0
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/podsByPhase"
+              - x: 12
+                y: 0
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/otelMemory"
+        - kind: Grid
+          spec:
+            display:
+              title: Logs
+              collapse:
+                open: true
+            items:
+              - x: 0
+                y: 0
+                width: 24
+                height: 8
+                content:
+                  $ref: "#/spec/panels/logVolume"
+              - x: 0
+                y: 8
+                width: 24
+                height: 12
+                content:
+                  $ref: "#/spec/panels/recentLogs"

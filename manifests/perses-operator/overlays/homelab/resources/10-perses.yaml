@@ -79,6 +79,8 @@ spec:
         key: ds-vm.yaml
       - name: perses-provisioning
         key: ds-vl.yaml
+      - name: perses-provisioning
+        key: dash-cluster.yaml
   readinessProbe:
     initialDelaySeconds: 5
     periodSeconds: 10

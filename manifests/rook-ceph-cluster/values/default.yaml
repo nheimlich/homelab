@@ -11,8 +11,6 @@ cephObjectStores:
         erasureCoded:
           dataChunks: 2
           codingChunks: 1
-        parameters:
-          bulk: "true"
       preservePoolsOnDelete: true
       gateway:
         port: 80
@@ -25,7 +23,9 @@ cephObjectStores:
         instances: 1
         priorityClassName: system-cluster-critical
     storageClass:
-      enabled: false
+      enabled: true
+      name: rook-ceph-bucket
+      reclaimPolicy: Retain
 toolbox:
   enabled: true
 cephFileSystems: []

@@ -35,6 +35,15 @@ spec:
             - victoria-metrics
             - victoria-logs
             - database
+            - argocd
+            - external-dns
+            - external-secrets
+            - pipelines-as-code
+            - tekton-chains
+            - tekton-pipelines
+            - tekton-pipelines-resolvers
+            - velero
+            - zot
     resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]
@@ -81,6 +90,15 @@ spec:
             - victoria-metrics
             - victoria-logs
             - database
+            - argocd
+            - external-dns
+            - external-secrets
+            - pipelines-as-code
+            - tekton-chains
+            - tekton-pipelines
+            - tekton-pipelines-resolvers
+            - velero
+            - zot
     resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]
@@ -127,6 +145,15 @@ spec:
             - victoria-metrics
             - victoria-logs
             - database
+            - argocd
+            - external-dns
+            - external-secrets
+            - pipelines-as-code
+            - tekton-chains
+            - tekton-pipelines
+            - tekton-pipelines-resolvers
+            - velero
+            - zot
     resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]

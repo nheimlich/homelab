@@ -10,8 +10,6 @@ spec:
       codingChunks: 1
       dataChunks: 2
     failureDomain: host
-    parameters:
-      bulk: "true"
   gateway:
     instances: 1
     port: 80
