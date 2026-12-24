@@ -13,7 +13,7 @@ help:
 	# rebuild: Reset, discover DHCP IPs, generate, bootstrap, and smoke-test
 	# smoke-test: Verify nodes, ArgoCD, WIF/ESO, Ceph, and HTTPS endpoints
 	# shutdown: Shutdown Talos nodes
-	# upgrade: Check available upgrades
+	# upgrade: Check available upgrades in current minor track (BUMP=1 for latest overall)
 	# generate-manifests: Generate K8s manifests for all environments
 	# kubescape: Run a Kubescape cluster scan (framework full)
 
@@ -45,7 +45,7 @@ shutdown:
 	@talosctl shutdown -n 10.0.0.111,10.0.0.112,10.0.0.113 -e 10.0.0.115 --context k8s.nhlabs.local --wait=false --force
 
 upgrade:
-	@./clusters/homelab/provision/upgrade.sh
+	@BUMP=$(BUMP) ./clusters/homelab/provision/upgrade.sh
 
 generate-manifests:
 	@./scripts/generate-manifests --all -f

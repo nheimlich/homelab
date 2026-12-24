@@ -1,0 +1,25 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: pocket-id
+  namespace: pocket-id
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: id.nhlabs.org
+spec:
+  hostnames:
+    - id.nhlabs.org
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: shared-gateway
+      namespace: shared-gateway
+      sectionName: https
+  rules:
+    - backendRefs:
+        - kind: Service
+          name: pocket-id
+          port: 1411
+      matches:
+        - path:
+            type: PathPrefix
+            value: /

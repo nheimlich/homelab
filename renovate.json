@@ -186,16 +186,6 @@
     },
     {
       "customType": "regex",
-      "description": "tekton-chains URL component version (tektoncd/chains)",
-      "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
-      "matchStrings": [
-        "(?m)^\\s{4}tekton-chains: (?<currentValue>[^\\s#]+)\\s*$"
-      ],
-      "depNameTemplate": "tektoncd/chains",
-      "datasourceTemplate": "github-tags"
-    },
-    {
-      "customType": "regex",
       "description": "tekton-pipelines URL component version (tektoncd/pipeline)",
       "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
       "matchStrings": [

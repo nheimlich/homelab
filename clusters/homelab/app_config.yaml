@@ -23,7 +23,6 @@ install_list:
     - spegel
     - spire
     - spire-crds
-    - tekton-chains
     - tekton-pipelines
     - velero
     - victoria-logs
@@ -55,7 +54,6 @@ versions:
     spegel: 0.8.3
     spire: 0.31.2
     spire-crds: 0.6.1
-    tekton-chains: v0.30.0
     tekton-pipelines: v1.19.0
     velero: 12.2.6
     victoria-logs: 0.13.15

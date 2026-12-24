@@ -13,32 +13,70 @@ fi
 : "${network:?Error: network is not set}"
 : "${stat_data:?Error: stat_data is not set}"
 
+BUMP="${BUMP:-0}"
+for arg in "$@"; do
+  case "${arg}" in
+    --bump|--major) BUMP=1 ;;
+    -h|--help)
+      echo "Usage: $0 [--bump]"
+      exit 0
+      ;;
+  esac
+done
+
 IFS=":" read -r _ first_i <<< "${stat_data[0]}"
 CTX="${cluster_name}"
 NODE="${network}${first_i}"
 INSTALLER_BASE="${image%:*}"
 
-CUR_TALOS=$(talosctl version --short 2>/dev/null | grep -E 'Tag:' | awk '{print $2}' | tr -d 'v' | head -n1)
-UP_TALOS=$(curl -s https://api.github.com/repos/siderolabs/talos/releases/latest | sed -nE 's/.*"tag_name": "v?([0-9.]+).*/\1/p' | head -n1)
-
-CUR_K8S=$(kubectl get --raw /version 2>/dev/null | sed -nE 's/.*"gitVersion": "v?([0-9.]+).*/\1/p' | head -n1)
-UP_K8S=$(curl -s https://api.github.com/repos/siderolabs/kubelet/releases/latest | sed -nE 's/.*"tag_name": "v?([0-9.]+).*/\1/p' | head -n1)
-
-check_upgrade() {
-    local name=$1; local cur=$2; local up=$3; local cmd=$4
-
-    if [[ -z "${cur}" || -z "${up}" ]]; then echo "${name}: Could not determine version"; return; fi
-
-    if [[ "${cur}" != "${up}" && "$(printf '%s\n%s' "${cur}" "${up}" | sort -V | tail -n1)" == "${up}" ]]; then
-        echo "${name} upgrade available: v${cur} -> v${up}"
-        echo "${cmd}"
-    else
-        echo "${name}: v${cur} (Up to date)"
-    fi
+pick_version() {
+  local json=$1; local prefix=$2
+  printf '%s' "${json}" | jq -r --arg p "v${prefix}" '
+    [ .[] | select(.draft == false and .prerelease == false)
+      | .tag_name
+      | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))
+      | select(startswith($p)) ]
+    | sort_by(ltrimstr("v") | split(".") | map(tonumber))
+    | last // empty
+    | ltrimstr("v")'
 }
 
-check_upgrade "Talos" "${CUR_TALOS}" "${UP_TALOS}" \
-  "talosctl upgrade -i ${INSTALLER_BASE}:v${UP_TALOS} --context ${CTX} --wait=false --drain=false"
+check_upgrade() {
+  local name=$1; local repo=$2; local cur=$3; local cmd_tpl=$4
+  local json
+  json=$(curl -fsSL "https://api.github.com/repos/${repo}/releases?per_page=100" 2>/dev/null || true)
 
-check_upgrade "K8s" "${CUR_K8S}" "${UP_K8S}" \
-  "talosctl upgrade-k8s --context ${CTX} --to v${UP_K8S} --nodes ${NODE}"
+  if [[ -z "${cur}" || -z "${json}" ]]; then
+    echo "${name}: Could not determine version"
+    return
+  fi
+
+  local prefix=""
+  [[ "${BUMP}" != "1" ]] && prefix="$(echo "${cur}" | cut -d. -f1-2)."
+
+  local up latest_all
+  up=$(pick_version "${json}" "${prefix}")
+  latest_all=$(pick_version "${json}" "")
+
+  if [[ -z "${up}" ]]; then
+    echo "${name}: Could not determine version for v${prefix}x"
+  elif [[ "${cur}" != "${up}" && "$(printf '%s\n%s' "${cur}" "${up}" | sort -V | tail -n1)" == "${up}" ]]; then
+    echo "${name} upgrade available: v${cur} -> v${up}"
+    echo "${cmd_tpl//VERSION/${up}}"
+  else
+    echo "${name}: v${cur} (Up to date)"
+  fi
+
+  if [[ "${BUMP}" != "1" && -n "${latest_all}" && "${latest_all}" != "${up:-${cur}}" && "$(printf '%s\n%s' "${up:-${cur}}" "${latest_all}" | sort -V | tail -n1)" == "${latest_all}" ]]; then
+    echo "${name}: newer series available (make upgrade BUMP=1): v${latest_all}"
+  fi
+}
+
+CUR_TALOS=$(talosctl version --short 2>/dev/null | grep -E 'Tag:' | awk '{print $2}' | tr -d 'v' | head -n1 || true)
+CUR_K8S=$(kubectl get --raw /version 2>/dev/null | sed -nE 's/.*"gitVersion": "v?([0-9.]+).*/\1/p' | head -n1 || true)
+
+check_upgrade "Talos" "siderolabs/talos" "${CUR_TALOS}" \
+  "talosctl upgrade -i ${INSTALLER_BASE}:vVERSION --context ${CTX} --wait=false --drain=false"
+
+check_upgrade "K8s" "siderolabs/kubelet" "${CUR_K8S}" \
+  "talosctl upgrade-k8s --context ${CTX} --to vVERSION --nodes ${NODE}"

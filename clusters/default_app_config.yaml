@@ -215,13 +215,6 @@ apps:
     namespace: velero
     create_namespace: true
 
-  tekton-chains:
-    type: url
-    url: "https://github.com/tektoncd/chains/releases/download/${VERSION}/release.yaml"
-    namespace: tekton-chains
-    create_namespace: true
-    github_repo: "tektoncd/chains"
-
   zot:
     type: helm
     repo_name: zot

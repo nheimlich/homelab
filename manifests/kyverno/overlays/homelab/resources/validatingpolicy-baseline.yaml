@@ -39,7 +39,6 @@ spec:
             - external-dns
             - external-secrets
             - pipelines-as-code
-            - tekton-chains
             - tekton-pipelines
             - tekton-pipelines-resolvers
             - velero
@@ -94,7 +93,6 @@ spec:
             - external-dns
             - external-secrets
             - pipelines-as-code
-            - tekton-chains
             - tekton-pipelines
             - tekton-pipelines-resolvers
             - velero
@@ -149,7 +147,6 @@ spec:
             - external-dns
             - external-secrets
             - pipelines-as-code
-            - tekton-chains
             - tekton-pipelines
             - tekton-pipelines-resolvers
             - velero
