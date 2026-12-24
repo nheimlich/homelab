@@ -28,7 +28,8 @@ cephObjectStores:
       enabled: false
 toolbox:
   enabled: true
+cephFileSystems: []
 cephBlockPoolsVolumeSnapshotClass:
   enabled: true
 cephFileSystemVolumeSnapshotClass:
-  enabled: true
+  enabled: false

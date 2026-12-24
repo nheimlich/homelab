@@ -3,8 +3,6 @@ kind: Kustomization
 resources:
   - cephblockpool.yaml
   - cephcluster.yaml
-  - cephfilesystem.yaml
-  - cephfilesystemsubvolumegroup.yaml
   - cephobjectstore.yaml
   - deployment.yaml
   - storageclass.yaml

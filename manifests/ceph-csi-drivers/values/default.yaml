@@ -12,7 +12,7 @@ drivers:
     enabled: true
     name: rook-ceph.rbd.csi.ceph.com
   cephfs:
-    enabled: true
+    enabled: false
     name: rook-ceph.cephfs.csi.ceph.com
   nfs:
     enabled: false
