@@ -263,7 +263,7 @@ manifest: |-
               apk update && apk add --no-cache git kubectl kustomize helm
 
               rm -rf /repo
-              retry git clone -b dev --single-branch https://github.com/nheimlich/homelab.git /repo
+              retry git clone -b main --single-branch https://github.com/nheimlich/homelab.git /repo
 
               cd /repo/manifests || exit 1
 

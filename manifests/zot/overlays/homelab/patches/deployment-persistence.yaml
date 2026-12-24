@@ -4,6 +4,8 @@ metadata:
   name: zot
   namespace: zot
 spec:
+  strategy:
+    type: Recreate
   template:
     spec:
       volumes:
