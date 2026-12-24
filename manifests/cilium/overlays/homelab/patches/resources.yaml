@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: cilium
+  namespace: kube-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: cilium-agent
+          resources:
+            requests:
+              cpu: 100m
+              memory: 640Mi
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: cilium-envoy
+  namespace: kube-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: cilium-envoy
+          resources:
+            requests:
+              cpu: 25m
+              memory: 128Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cilium-operator
+  namespace: kube-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: cilium-operator
+          resources:
+            requests:
+              cpu: 25m
+              memory: 192Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hubble-relay
+  namespace: kube-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: hubble-relay
+          resources:
+            requests:
+              cpu: 10m
+              memory: 96Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hubble-ui
+  namespace: kube-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: frontend
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+        - name: backend
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi

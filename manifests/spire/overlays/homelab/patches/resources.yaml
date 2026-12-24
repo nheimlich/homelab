@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: spire-server
+  namespace: spire-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: spire-server
+          resources:
+            requests:
+              cpu: 25m
+              memory: 256Mi
+        - name: spire-controller-manager
+          resources:
+            requests:
+              cpu: 10m
+              memory: 96Mi
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: spire-agent
+  namespace: spire-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: spire-agent
+          resources:
+            requests:
+              cpu: 25m
+              memory: 192Mi
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: spire-spiffe-csi-driver
+  namespace: spire-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: spiffe-csi-driver
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi
+        - name: node-driver-registrar
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spire-spiffe-oidc-discovery-provider
+  namespace: spire-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: spiffe-oidc-discovery-provider
+          resources:
+            requests:
+              cpu: 10m
+              memory: 48Mi

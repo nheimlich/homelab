@@ -4,6 +4,24 @@ metadata:
   name: kubevirt
   namespace: kubevirt
 spec:
+  customizeComponents:
+    patches:
+      - resourceType: DaemonSet
+        resourceName: virt-handler
+        type: strategic
+        patch: '{"spec":{"template":{"spec":{"containers":[{"name":"virt-handler","resources":{"requests":{"cpu":"10m","memory":"256Mi"}}}]}}}}'
+      - resourceType: Deployment
+        resourceName: virt-api
+        type: strategic
+        patch: '{"spec":{"template":{"spec":{"containers":[{"name":"virt-api","resources":{"requests":{"cpu":"5m","memory":"384Mi"}}}]}}}}'
+      - resourceType: Deployment
+        resourceName: virt-exportproxy
+        type: strategic
+        patch: '{"spec":{"template":{"spec":{"containers":[{"name":"exportproxy","resources":{"requests":{"cpu":"5m","memory":"64Mi"}}}]}}}}'
+      - resourceType: Deployment
+        resourceName: virt-controller
+        type: strategic
+        patch: '{"spec":{"template":{"spec":{"containers":[{"name":"virt-controller","resources":{"requests":{"cpu":"10m","memory":"320Mi"}}}]}}}}'
   configuration:
     developerConfiguration:
       featureGates:

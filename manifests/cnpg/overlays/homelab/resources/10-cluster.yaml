@@ -5,6 +5,10 @@ metadata:
   namespace: database
 spec:
   instances: 1
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
   storage:
     size: 3Gi
     storageClass: ceph-block

@@ -5,3 +5,4 @@ resources:
   - resources
 patches:
   - path: patches/patch-namespace.yaml
+  - path: patches/resources.yaml

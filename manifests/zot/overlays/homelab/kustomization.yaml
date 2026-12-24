@@ -5,3 +5,4 @@ resources:
   - resources
 patches:
   - path: patches/deployment-persistence.yaml
+  - path: patches/resources.yaml

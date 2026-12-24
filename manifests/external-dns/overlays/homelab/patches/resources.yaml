@@ -1,0 +1,14 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: external-dns
+  namespace: external-dns
+spec:
+  template:
+    spec:
+      containers:
+        - name: external-dns
+          resources:
+            requests:
+              cpu: 10m
+              memory: 128Mi

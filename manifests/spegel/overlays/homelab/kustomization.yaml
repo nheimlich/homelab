@@ -4,3 +4,4 @@ resources:
   - ../../components/0.8.3
 patches:
   - path: patches/patch-namespace.yaml
+  - path: patches/resources.yaml

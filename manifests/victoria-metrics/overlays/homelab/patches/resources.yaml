@@ -1,0 +1,16 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: victoria-metrics-victoria-metrics-single-server
+  namespace: victoria-metrics
+spec:
+  template:
+    spec:
+      containers:
+        - name: vmsingle
+          resources:
+            requests:
+              cpu: 100m
+              memory: 1Gi
+            limits:
+              memory: 2Gi

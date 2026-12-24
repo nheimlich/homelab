@@ -6,3 +6,4 @@ resources:
 patches:
   - path: patches/mtls-server.yaml
   - path: patches/mtls-service.yaml
+  - path: patches/resources.yaml

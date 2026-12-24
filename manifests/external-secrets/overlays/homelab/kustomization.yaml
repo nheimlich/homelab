@@ -3,3 +3,5 @@ kind: Kustomization
 resources:
   - ../../components/3.0.0
   - resources
+patches:
+  - path: patches/resources.yaml
