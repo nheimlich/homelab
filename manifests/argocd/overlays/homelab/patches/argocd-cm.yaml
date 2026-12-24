@@ -23,13 +23,13 @@ data:
   url: https://cd.nhlabs.org
   users.anonymous.enabled: 'false'
   admin.enabled: 'false'
-  dex.config: |
-    connectors:
-    - type: github
-      id: github
-      name: GitHub
-      config:
-        clientID: $argocd-auth:github_client_id
-        clientSecret: $argocd-auth:github_client_secret
-        orgs:
-        - name: nhlabs-sso
+  oidc.config: |
+    name: Pocket ID
+    issuer: https://id.nhlabs.org
+    clientID: 1182735a-0378-4075-8803-a0fed9933188
+    enablePKCEAuthentication: true
+    requestedScopes:
+      - openid
+      - profile
+      - email
+      - groups

@@ -4,5 +4,6 @@ metadata:
   name: argocd-rbac-cm
 data:
   policy.csv: |
-    g, nhlabs-sso:me, role:admin
+    g, nheimlich, role:admin
   policy.default: role:readonly
+  scopes: '[groups, email, preferred_username]'

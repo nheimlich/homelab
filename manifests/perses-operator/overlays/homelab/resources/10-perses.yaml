@@ -15,6 +15,9 @@ spec:
       app.kubernetes.io/component: server
   image: docker.io/persesdev/perses:v0.54.0
   containerPort: 8080
+  env:
+    - name: PERSES_SECURITY_AUTHENTICATION_PROVIDERS_OIDC_0_CLIENT_ID
+      value: e333b9a4-76f0-4fe6-b4c5-07b221808035
   logLevel: info
   logMethodTrace: true
   storage:
@@ -46,20 +49,22 @@ spec:
         disable_sign_up: false
         providers:
           enable_native: false
-          oauth:
-            - slug_id: github
-              name: "GitHub"
-              client_id: Ov23lieVqdwTX9x8t01W
-              client_secret_file: /etc/perses/provisioning/secrets/perses-github-oauth-client-secret
-              auth_url: https://github.com/login/oauth/authorize
-              token_url: https://github.com/login/oauth/access_token
-              device_auth_url: https://github.com/login/device/code
-              user_infos_url: https://api.github.com/user
+          oidc:
+            - slug_id: pocket-id
+              name: "Pocket ID"
+              client_id: e333b9a4-76f0-4fe6-b4c5-07b221808035
+              issuer: https://id.nhlabs.org
+              redirect_uri: https://monitoring.nhlabs.org/api/auth/providers/oidc/pocket-id/callback
+              disable_pkce: false
+              logout:
+                enabled: true
               http:
                 timeout: 30s
                 tls_config: {}
               scopes:
-                - user:email
+                - openid
+                - profile
+                - email
       authorization:
         provider:
           native:
@@ -67,8 +72,6 @@ spec:
             guest_permissions: []
   provisioning:
     secretRefs:
-      - name: perses-github-oauth
-        key: client-secret
       - name: perses-provisioning
         key: project.yaml
       - name: perses-provisioning
