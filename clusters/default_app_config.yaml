@@ -60,6 +60,7 @@ apps:
     type: url
     url: "https://github.com/openshift-pipelines/pipelines-as-code/releases/download/${VERSION}/release.k8s.yaml"
     namespace: pipelines-as-code
+    create_namespace: true
     github_repo: "openshift-pipelines/pipelines-as-code"
 
   tekton-pipelines:
@@ -77,14 +78,6 @@ apps:
     repo_url: oci://ghcr.io/spegel-org/helm-charts/spegel
     chart: spegel
     namespace: spegel
-    create_namespace: true
-
-  ollama:
-    type: helm
-    repo_name: otwld
-    repo_url: https://helm.otwld.com/
-    chart: ollama
-    namespace: ollama
     create_namespace: true
 
   cert-manager:
@@ -202,7 +195,8 @@ apps:
     repo_url: "https://spiffe.github.io/helm-charts-hardened/"
     chart: spire-crds
     namespace: spire-system
-    create_namespace: true
+    create_namespace: false
+    kustomize_namespace: false
 
   spire:
     type: helm
@@ -211,6 +205,7 @@ apps:
     chart: spire
     namespace: spire-system
     create_namespace: true
+    kustomize_namespace: false
 
   velero:
     type: helm
@@ -241,4 +236,12 @@ apps:
     repo_url: "https://charts.fairwinds.com/stable"
     chart: vpa
     namespace: vpa
+    create_namespace: true
+
+  cnpg:
+    type: helm
+    repo_name: cnpg
+    repo_url: "https://cloudnative-pg.github.io/charts"
+    chart: cloudnative-pg
+    namespace: cnpg-system
     create_namespace: true

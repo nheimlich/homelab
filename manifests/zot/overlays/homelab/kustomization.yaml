@@ -1,4 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ../../components/talos/0.1.122
+  - ../../components/0.2.2
+  - resources
+patches:
+  - path: patches/deployment-persistence.yaml

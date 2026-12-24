@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vmalert-rules
+  namespace: victoria-metrics
+data:
+  cluster-alerts.yaml: |
+    groups:
+      - name: cluster
+        interval: 30s
+        rules:
+          - alert: NodeNotReady
+            expr: kube_node_status_condition{condition="Ready",status="true"} == 0
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Node {{ $labels.node }} is not Ready"
+          - alert: PodNotReady
+            expr: kube_pod_status_ready{condition="true"} == 0
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Pod {{ $labels.namespace }}/{{ $labels.pod }} is not Ready"
+          - alert: ContainerRestarting
+            expr: increase(kube_pod_container_status_restarts_total[15m]) >= 3
+            for: 2m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Container {{ $labels.namespace }}/{{ $labels.pod }}/{{ $labels.container }} restarted >=3x in 15m"
+          - alert: ScrapeTargetDown
+            expr: up == 0
+            for: 3m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Scrape target {{ $labels.job }} ({{ $labels.instance }}) is down"
+          - alert: CertExpiringSoon
+            expr: (certmanager_dynamic_serving_certificate_expiration_timestamp_seconds - time()) < 86400 * 14
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "cert-manager serving certificate expires in < 14 days"
+          - alert: OTelCollectorHighMemory
+            expr: otelcol_process_memory_rss > 512 * 1024 * 1024
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "OTel collector {{ $labels.instance }} RSS exceeds 512Mi"

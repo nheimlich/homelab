@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CONFIG_FILE="$(dirname "$0")/config.sh"
+if [[ -f ${CONFIG_FILE} ]]; then
+  source "${CONFIG_FILE}"
+else
+  echo "Error: Missing ${CONFIG_FILE}" >&2
+  exit 1
+fi
+
+: "${stat_data:?Error: stat_data is not set}"
+: "${suffix:?Error: suffix is not set}"
+
+failures=0
+pass() { printf '[PASS] %s\n' "$1"; }
+fail() { printf '[FAIL] %s\n' "$1" >&2; failures=$((failures + 1)); }
+
+echo "=== Nodes ==="
+expected_nodes="${#stat_data[@]}"
+ready_nodes=$(kubectl get nodes --no-headers 2>/dev/null | awk '$2=="Ready" {c++} END {print c+0}')
+if [[ "${ready_nodes}" -ge "${expected_nodes}" ]]; then
+  pass "${ready_nodes}/${expected_nodes} nodes Ready"
+else
+  fail "${ready_nodes}/${expected_nodes} nodes Ready"
+fi
+
+echo "=== ArgoCD ==="
+out_of_sync=$(kubectl -n argocd get applications.argoproj.io -o jsonpath='{range .items[?(@.status.sync.status!="Synced")]}{.metadata.name}{"\n"}{end}' 2>/dev/null || true)
+if [[ -z "${out_of_sync}" ]]; then
+  pass "All ArgoCD Applications Synced"
+else
+  fail "Out-of-sync ArgoCD Applications: $(echo "${out_of_sync}" | tr '\n' ' ')"
+fi
+
+echo "=== External Secrets / WIF ==="
+css_ready=$(kubectl get clustersecretstore gcp -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}' 2>/dev/null || true)
+if [[ "${css_ready}" == "True" ]]; then
+  pass "ClusterSecretStore/gcp is Ready"
+else
+  fail "ClusterSecretStore/gcp Ready=${css_ready:-missing}"
+fi
+
+unsynced_es=$(kubectl get externalsecrets -A -o jsonpath='{range .items[?(@.status.conditions[0].reason!="SecretSynced")]}{.metadata.namespace}/{.metadata.name}{"\n"}{end}' 2>/dev/null || true)
+if [[ -z "${unsynced_es}" ]]; then
+  pass "All ExternalSecrets SecretSynced"
+else
+  fail "Unsynced ExternalSecrets: $(echo "${unsynced_es}" | tr '\n' ' ')"
+fi
+
+echo "=== Ceph Storage ==="
+ceph_health=$(kubectl -n rook-ceph get cephcluster -o jsonpath='{.items[0].status.ceph.health}' 2>/dev/null || true)
+if [[ "${ceph_health}" == "HEALTH_OK" || "${ceph_health}" == "HEALTH_WARN" ]]; then
+  pass "Ceph health: ${ceph_health}"
+else
+  fail "Ceph health: ${ceph_health:-unavailable}"
+fi
+
+echo "=== HTTPS Endpoints ==="
+for host in "cd${suffix}" "hubble${suffix}" "monitoring${suffix}"; do
+  code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 "https://${host}" || true)
+  if [[ "${code}" =~ ^(200|301|302|307|308|401|403)$ ]]; then
+    pass "https://${host} responded HTTP ${code}"
+  else
+    fail "https://${host} responded HTTP ${code:-err}"
+  fi
+done
+
+if [[ "${failures}" -gt 0 ]]; then
+  echo "Smoke test finished with ${failures} failure(s)." >&2
+  exit 1
+fi
+echo "Smoke test passed!"

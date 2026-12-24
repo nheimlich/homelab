@@ -3,10 +3,10 @@ set -euo pipefail
 
 check() {
   printf "Checking for required tools...\n"
-  declare -a tools=("talosctl" "op" "nmap" "kubectl")
+  declare -a tools=("talosctl" "gcloud" "jq" "nmap" "kubectl")
   for command in "${tools[@]}"; do
     if ! command -v "${command}" > /dev/null 2>&1; then
-      echo \""${command}" is missing\"
+      echo "${command} is missing"
       exit 1
     fi
   done
@@ -17,17 +17,17 @@ check() {
 
 clean() {
   printf "Cleaning up Environment...\n"
-  declare -a files=("./controlplane.yaml" "./secrets.yaml" "./credentials.json" "./dhcp_data.sh")
+  declare -a files=("./controlplane.yaml" "./secrets.yaml" "./dhcp_data.sh")
   declare -a dirs=("./configs")
   for file in "${files[@]}"; do
     if [[ -f ${file} ]]; then
-      echo \"Removing "${file}"\"
+      echo "Removing ${file}"
       rm -f "${file}"
     fi
   done
   for dir in "${dirs[@]}"; do
     if [[ -d ${dir} ]]; then
-      echo \"Removing "${dir}"\"
+      echo "Removing ${dir}"
       rm -rf "${dir}"
     fi
   done

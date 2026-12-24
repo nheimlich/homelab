@@ -53,26 +53,20 @@ type AppDef struct {
 	GitHubRepo         string `yaml:"github_repo"`
 }
 
-type TypeConfig struct {
+type EnvConfig struct {
 	InstallList []string          `yaml:"install_list,omitempty"`
 	Versions    map[string]string `yaml:"versions,omitempty"`
-}
-
-type EnvConfig struct {
-	Type string `yaml:"type"`
-	Env  string `yaml:"env"`
 }
 
 var (
 	baseDir      string
 	manifestsDir string
 	baseConfig   BaseConfig
-	targetType   string
 	targetApp    string
 	forceFlag    bool
 	checkFlag    bool
 	diffFlag     bool
-	allTypes     bool
+	allEnvs      bool
 	updateFlag   bool
 	envFlag      string
 	ingestApp    string
@@ -83,9 +77,8 @@ var (
 )
 
 func main() {
-	flag.StringVar(&targetType, "type", "", "Cluster type (talos, kind, etc.)")
-	flag.BoolVar(&allTypes, "all-types", false, "Generate for all types")
-	flag.StringVar(&envFlag, "env", "", "Environment (implies its type, e.g. homelab)")
+	flag.BoolVar(&allEnvs, "all", false, "Run for all environments under clusters/")
+	flag.StringVar(&envFlag, "env", "", "Environment under clusters/ (e.g. homelab)")
 	flag.StringVar(&targetApp, "app", "", "Specific app")
 	flag.StringVar(&ingestApp, "ingest", "", "Ingest YAML from stdin/files into an app's resources dir (add --env for overlay resources)")
 	flag.BoolVar(&syncFlag, "sync", false, "Regenerate all kustomization files without rendering (optional --app)")
@@ -94,7 +87,7 @@ func main() {
 	flag.BoolVar(&diffFlag, "diff", false, "Diff last two versions of an app")
 	flag.BoolVar(&updateFlag, "u", false, "Update versions to latest upstream")
 	flag.BoolVar(&listFlag, "l", false, "List apps")
-	flag.IntVar(&keepVersions, "keep", 2, "Number of versions to keep per app per type")
+	flag.IntVar(&keepVersions, "keep", 2, "Number of versions to keep per app")
 	flag.BoolVar(&oidcJWKFlag, "oidc-jwk", false, "Generate OIDC JWKS from Talos secrets.yaml")
 	flag.Parse()
 
@@ -136,53 +129,60 @@ func main() {
 	}
 
 	if syncFlag {
-		if targetType != "" || allTypes || envFlag != "" {
-			log.Fatal("--sync takes no --type/--env (optional --app filter)")
+		if allEnvs || envFlag != "" {
+			log.Fatal("--sync takes no --env/--all (optional --app filter)")
 		}
 		handleSync()
 		return
 	}
 
 	if ingestApp != "" {
-		if targetApp != "" || targetType != "" || allTypes {
-			log.Fatal("--ingest takes the app name; do not combine with --app/--type/--all-types")
+		if targetApp != "" || allEnvs {
+			log.Fatal("--ingest takes the app name; do not combine with --app/--all")
 		}
 		handleIngest()
 		return
 	}
 
-	var types []string
+	envs := resolveEnvs()
+	for _, env := range envs {
+		processEnv(env)
+	}
+}
+
+func resolveEnvs() []string {
 	switch {
 	case envFlag != "":
-		if targetType != "" {
-			log.Fatal("--type and --env are mutually exclusive")
+		if allEnvs {
+			log.Fatal("--env and --all are mutually exclusive")
 		}
-		var ec EnvConfig
-		envCfgPath := filepath.Join(baseDir, "clusters", "envs", envFlag, "config.yaml")
-		if _, err := os.Stat(envCfgPath); os.IsNotExist(err) {
-			log.Fatalf("no config for env %s (expected %s)", envFlag, envCfgPath)
+		cfgPath := filepath.Join(baseDir, "clusters", envFlag, "app_config.yaml")
+		if _, err := os.Stat(cfgPath); os.IsNotExist(err) {
+			log.Fatalf("no app_config.yaml for env %s (expected %s)", envFlag, cfgPath)
 		}
-		loadYAML(envCfgPath, &ec)
-		if ec.Type == "" {
-			log.Fatalf("env %s has no type in %s", envFlag, envCfgPath)
-		}
-		types = append(types, ec.Type)
-	case allTypes:
-		entries, _ := os.ReadDir(filepath.Join(baseDir, "clusters", "types"))
-		for _, e := range entries {
-			if e.IsDir() {
-				types = append(types, e.Name())
-			}
-		}
-	case targetType != "":
-		types = append(types, targetType)
+		return []string{envFlag}
+	case allEnvs:
+		return listEnvs()
 	default:
-		log.Fatal("--type, --env or --all-types required")
+		log.Fatal("--env or --all required")
+		return nil
 	}
+}
 
-	for _, t := range types {
-		processType(t, envFlag)
+func listEnvs() []string {
+	var envs []string
+	entries, _ := os.ReadDir(filepath.Join(baseDir, "clusters"))
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		cfgPath := filepath.Join(baseDir, "clusters", e.Name(), "app_config.yaml")
+		if _, err := os.Stat(cfgPath); err == nil {
+			envs = append(envs, e.Name())
+		}
 	}
+	sort.Strings(envs)
+	return envs
 }
 
 func handleOIDCJWK() {
@@ -293,35 +293,18 @@ func handleDiff() {
 	if targetApp == "" {
 		log.Fatal("--diff requires --app")
 	}
-	types := []string{targetType}
-	if allTypes {
-		entries, _ := os.ReadDir(filepath.Join(baseDir, "clusters", "types"))
-		for _, e := range entries {
-			if e.IsDir() {
-				types = append(types, e.Name())
-			}
-		}
-	}
-	for _, t := range types {
-		diffTypeApp(t, targetApp)
-	}
+	diffApp(targetApp)
 }
 
-func diffTypeApp(typeName, appName string) {
-	var compDir string
-	app, ok := baseConfig.Apps[appName]
-	if !ok {
+func diffApp(appName string) {
+	if _, ok := baseConfig.Apps[appName]; !ok {
 		log.Printf("[SKIP] %s not in default_app_config.yaml", appName)
 		return
 	}
-	if app.Type == "url" {
-		compDir = filepath.Join(manifestsDir, appName, "components")
-	} else {
-		compDir = filepath.Join(manifestsDir, appName, "components", typeName)
-	}
+	compDir := filepath.Join(manifestsDir, appName, "components")
 	entries, err := os.ReadDir(compDir)
 	if err != nil || len(entries) < 2 {
-		log.Printf("[SKIP] %s/%s: need at least 2 versions in %s", typeName, appName, compDir)
+		log.Printf("[SKIP] %s: need at least 2 versions in %s", appName, compDir)
 		return
 	}
 	vers := make([]string, 0, len(entries))
@@ -336,7 +319,7 @@ func diffTypeApp(typeName, appName string) {
 	}
 	v1 := vers[len(vers)-2]
 	v2 := vers[len(vers)-1]
-	fmt.Printf("[DIFF] %s/%s: %s vs %s\n", typeName, appName, v1, v2)
+	fmt.Printf("[DIFF] %s: %s vs %s\n", appName, v1, v2)
 	dir1 := filepath.Join(compDir, v1)
 	dir2 := filepath.Join(compDir, v2)
 	cmd := exec.Command("diff", "-uNr", dir1, dir2)
@@ -346,26 +329,14 @@ func diffTypeApp(typeName, appName string) {
 }
 
 func handleCheck() {
-	if targetType == "" && !allTypes {
-		log.Fatal("--check requires --type or --all-types")
-	}
-	types := []string{targetType}
-	if allTypes {
-		entries, _ := os.ReadDir(filepath.Join(baseDir, "clusters", "types"))
-		for _, e := range entries {
-			if e.IsDir() {
-				types = append(types, e.Name())
-			}
-		}
-	}
-	for _, t := range types {
-		checkType(t)
+	for _, env := range resolveEnvs() {
+		checkEnv(env)
 	}
 }
 
-func checkType(typeName string) {
-	var cfg TypeConfig
-	path := filepath.Join(baseDir, "clusters", "types", typeName, "app_config.yaml")
+func checkEnv(envName string) {
+	var cfg EnvConfig
+	path := filepath.Join(baseDir, "clusters", envName, "app_config.yaml")
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		return
 	}
@@ -394,38 +365,25 @@ func checkType(typeName string) {
 		current := cfg.Versions[appName]
 		latest := fetchLatestVersion(app)
 		if latest == "" {
-			log.Printf("[CHECK] %s/%s: current=%s latest=unknown", typeName, appName, current)
+			log.Printf("[CHECK] %s/%s: current=%s latest=unknown", envName, appName, current)
 		} else if current == latest || stripVPrefix(current) == stripVPrefix(latest) {
-			log.Printf("[CHECK] %s/%s: %s (up to date)", typeName, appName, current)
+			log.Printf("[CHECK] %s/%s: %s (up to date)", envName, appName, current)
 		} else {
-			log.Printf("[CHECK] %s/%s: %s -> %s (update available)", typeName, appName, current, latest)
+			log.Printf("[CHECK] %s/%s: %s -> %s (update available)", envName, appName, current, latest)
 		}
 	}
 }
 
-func processType(typeName, envOverride string) {
-	var cfg TypeConfig
-	path := filepath.Join(baseDir, "clusters", "types", typeName, "app_config.yaml")
+func processEnv(envName string) {
+	var cfg EnvConfig
+	path := filepath.Join(baseDir, "clusters", envName, "app_config.yaml")
 	if _, err := os.Stat(path); os.IsNotExist(err) {
-		log.Printf("[SKIP] no config for type %s", typeName)
+		log.Printf("[SKIP] no config for env %s", envName)
 		return
 	}
 	loadYAML(path, &cfg)
 
 	apps := cfg.InstallList
-	if envOverride != "" {
-		var envCfg TypeConfig
-		envPath := filepath.Join(baseDir, "clusters", "envs", envOverride, "app_config.yaml")
-		if _, err := os.Stat(envPath); err == nil {
-			loadYAML(envPath, &envCfg)
-			if len(envCfg.InstallList) > 0 {
-				apps = envCfg.InstallList
-			}
-			for k, v := range envCfg.Versions {
-				cfg.Versions[k] = v
-			}
-		}
-	}
 	if targetApp != "" {
 		found := false
 		for _, a := range apps {
@@ -435,17 +393,12 @@ func processType(typeName, envOverride string) {
 			}
 		}
 		if !found {
-			if !scaffoldApp(typeName, envOverride, targetApp) {
+			if !scaffoldApp(envName, targetApp) {
 				return
 			}
 			loadYAML(path, &cfg)
 		}
 		apps = []string{targetApp}
-	}
-
-	envs := matchingEnvs(typeName)
-	if envOverride != "" {
-		envs = []string{envOverride}
 	}
 
 	for _, appName := range apps {
@@ -459,7 +412,7 @@ func processType(typeName, envOverride string) {
 		if version == "" {
 			latest := fetchLatestVersion(app)
 			if latest != "" {
-				log.Printf("[ADD] %s: no pinned version for %s, using latest %s", appName, typeName, latest)
+				log.Printf("[ADD] %s: no pinned version for %s, using latest %s", appName, envName, latest)
 				if cfg.Versions == nil {
 					cfg.Versions = map[string]string{}
 				}
@@ -469,7 +422,7 @@ func processType(typeName, envOverride string) {
 			}
 		}
 		if version == "" {
-			log.Printf("[SKIP] %s has no version for %s", appName, typeName)
+			log.Printf("[SKIP] %s has no version for %s", appName, envName)
 			continue
 		}
 
@@ -487,22 +440,17 @@ func processType(typeName, envOverride string) {
 			}
 		}
 
-		log.Printf("[INFO] %s (%s) for %s", appName, version, typeName)
-		generateApp(appName, version, typeName, app, envs)
+		log.Printf("[INFO] %s (%s) for %s", appName, version, envName)
+		generateApp(appName, version, envName, app)
 	}
 }
 
-func generateApp(appName, version, typeName string, app AppDef, envs []string) {
-	var outDir string
-	if app.Type == "url" {
-		outDir = filepath.Join(manifestsDir, appName, "components", version)
-	} else {
-		outDir = filepath.Join(manifestsDir, appName, "components", typeName, version)
-	}
+func generateApp(appName, version, envName string, app AppDef) {
+	outDir := filepath.Join(manifestsDir, appName, "components", version)
 
 	if !forceFlag {
 		if _, err := os.Stat(outDir); err == nil {
-			log.Printf("[SKIP] %s/%s: already exists (use -f to force)", typeName, appName)
+			log.Printf("[SKIP] %s/%s: already exists (use -f to force)", envName, appName)
 			return
 		}
 	}
@@ -526,7 +474,7 @@ func generateApp(appName, version, typeName string, app AppDef, envs []string) {
 			return
 		}
 	} else if app.Type == "helm" {
-		rawYAML, err = renderHelm(appName, version, typeName, app)
+		rawYAML, err = renderHelm(appName, version, envName, app)
 		if err != nil {
 			log.Printf("[ERR] helm %s: %v", appName, err)
 			return
@@ -542,18 +490,13 @@ func generateApp(appName, version, typeName string, app AppDef, envs []string) {
 	if app.Namespace != "" && !kustomizeNamespace {
 		ensureNamespaces(outDir, app.Namespace)
 	}
-	updateOverlays(appName, version, typeName, app, envs)
-	cleanupOldVersions(appName, version, typeName, app)
+	updateOverlay(appName, version, envName)
+	cleanupOldVersions(appName, version, envName)
 	lintDir(outDir)
 }
 
-func cleanupOldVersions(appName, currentVersion, typeName string, app AppDef) {
-	var compDir string
-	if app.Type == "url" {
-		compDir = filepath.Join(manifestsDir, appName, "components")
-	} else {
-		compDir = filepath.Join(manifestsDir, appName, "components", typeName)
-	}
+func cleanupOldVersions(appName, currentVersion, envName string) {
+	compDir := filepath.Join(manifestsDir, appName, "components")
 
 	entries, err := os.ReadDir(compDir)
 	if err != nil {
@@ -578,7 +521,7 @@ func cleanupOldVersions(appName, currentVersion, typeName string, app AppDef) {
 	remove := vers[:len(vers)-(keepVersions-1)]
 	for _, v := range remove {
 		dir := filepath.Join(compDir, v)
-		log.Printf("[CLEAN] %s/%s: removing %s", typeName, appName, v)
+		log.Printf("[CLEAN] %s/%s: removing %s", envName, appName, v)
 		os.RemoveAll(dir)
 	}
 }
@@ -589,8 +532,6 @@ func compareVersions(a, b string) int {
 	if av == bv {
 		return strings.Compare(a, b)
 	}
-	status, _ := exec.Command("sort", "-V", "-C").CombinedOutput()
-	_ = status
 	cmd := exec.Command("sort", "-V")
 	stdin, _ := cmd.StdinPipe()
 	stdin.Write([]byte(av + "\n" + bv + "\n"))
@@ -621,7 +562,7 @@ func fetchURL(urlTemplate, version string) (string, error) {
 	return string(body), nil
 }
 
-func renderHelm(appName, version, typeName string, app AppDef) (string, error) {
+func renderHelm(appName, version, envName string, app AppDef) (string, error) {
 	pullVer := stripVPrefix(version)
 	settings := cli.New()
 
@@ -655,9 +596,9 @@ func renderHelm(appName, version, typeName string, app AppDef) (string, error) {
 		}
 	}
 
-	typeValsFile := filepath.Join(manifestsDir, appName, "values", typeName+".yaml")
-	if _, err := os.Stat(typeValsFile); err == nil {
-		fv, err := chartutil.ReadValuesFile(typeValsFile)
+	envValsFile := filepath.Join(manifestsDir, appName, "values", envName+".yaml")
+	if _, err := os.Stat(envValsFile); err == nil {
+		fv, err := chartutil.ReadValuesFile(envValsFile)
 		if err == nil {
 			vals = mergeMaps(vals, fv)
 		}
@@ -695,6 +636,9 @@ func renderHelm(appName, version, typeName string, app AppDef) (string, error) {
 	for _, k := range keys {
 		trimmed := strings.TrimSpace(rendered[k])
 		if trimmed == "" {
+			continue
+		}
+		if k == "NOTES.txt" || strings.HasSuffix(k, "/NOTES.txt") {
 			continue
 		}
 		if isSubchartDisabled(k, vals) {
@@ -1129,25 +1073,16 @@ func generateKustomization(dir, namespace string, setNS bool) {
 	os.WriteFile(filepath.Join(dir, "kustomization.yaml"), buf.Bytes(), 0644)
 }
 
-func updateOverlays(appName, version, typeName string, app AppDef, envs []string) {
+func updateOverlay(appName, version, envName string) {
 	appDir := filepath.Join(manifestsDir, appName)
+	ovlDir := filepath.Join(appDir, "overlays", envName)
+	os.MkdirAll(ovlDir, 0755)
 
-	for _, env := range envs {
-		ovlDir := filepath.Join(appDir, "overlays", env)
-		os.MkdirAll(ovlDir, 0755)
-
-		var compPath string
-		if app.Type == "url" {
-			compPath = fmt.Sprintf("../../components/%s", version)
-		} else {
-			compPath = fmt.Sprintf("../../components/%s/%s", typeName, version)
-		}
-
-		writeOverlayKustomization(ovlDir, compPath, appDir)
-		ensureGitkeep(filepath.Join(ovlDir, "resources"))
-		ensureGitkeep(filepath.Join(ovlDir, "patches"))
-		log.Printf("[OVL] %s/overlays/%s", appName, env)
-	}
+	compPath := fmt.Sprintf("../../components/%s", version)
+	writeOverlayKustomization(ovlDir, compPath, appDir)
+	ensureGitkeep(filepath.Join(ovlDir, "resources"))
+	ensureGitkeep(filepath.Join(ovlDir, "patches"))
+	log.Printf("[OVL] %s/overlays/%s", appName, envName)
 }
 
 func writeOverlayKustomization(ovlDir, compPath, appDir string) {
@@ -1384,14 +1319,9 @@ func handleIngest() {
 
 	var dir string
 	if envFlag != "" {
-		var ec EnvConfig
-		envCfgPath := filepath.Join(baseDir, "clusters", "envs", envFlag, "config.yaml")
-		if _, err := os.Stat(envCfgPath); os.IsNotExist(err) {
-			log.Fatalf("no config for env %s (expected %s)", envFlag, envCfgPath)
-		}
-		loadYAML(envCfgPath, &ec)
-		if ec.Type == "" {
-			log.Fatalf("env %s has no type in %s", envFlag, envCfgPath)
+		cfgPath := filepath.Join(baseDir, "clusters", envFlag, "app_config.yaml")
+		if _, err := os.Stat(cfgPath); os.IsNotExist(err) {
+			log.Fatalf("no app_config.yaml for env %s (expected %s)", envFlag, cfgPath)
 		}
 		dir = filepath.Join(appDir, "overlays", envFlag, "resources")
 	} else {
@@ -1501,62 +1431,42 @@ func indentOf(line string) int {
 	return len(line) - len(strings.TrimLeft(line, " \t"))
 }
 
-func scaffoldApp(typeName, envOverride, appName string) bool {
+func scaffoldApp(envName, appName string) bool {
 	app, ok := baseConfig.Apps[appName]
 	if !ok {
 		log.Printf("[SKIP] %s not in default_app_config.yaml; add its source definition there first", appName)
 		return false
 	}
 
-	typePath := filepath.Join(baseDir, "clusters", "types", typeName, "app_config.yaml")
-	var typeCfg TypeConfig
-	loadYAML(typePath, &typeCfg)
-	if typeCfg.Versions == nil {
-		typeCfg.Versions = map[string]string{}
+	envPath := filepath.Join(baseDir, "clusters", envName, "app_config.yaml")
+	var cfg EnvConfig
+	loadYAML(envPath, &cfg)
+	if cfg.Versions == nil {
+		cfg.Versions = map[string]string{}
 	}
 
-	modified := false
-	if typeCfg.Versions[appName] == "" {
+	if cfg.Versions[appName] == "" {
 		latest := fetchLatestVersion(app)
 		if latest == "" {
-			log.Printf("[SKIP] %s: could not determine latest version; pin it manually in %s", appName, typePath)
+			log.Printf("[SKIP] %s: could not determine latest version; pin it manually in %s", appName, envPath)
 			return false
 		}
-		typeCfg.Versions[appName] = latest
-		log.Printf("[ADD] %s: pinned version %s for %s", appName, latest, typeName)
-		modified = true
+		cfg.Versions[appName] = latest
+		log.Printf("[ADD] %s: pinned version %s for %s", appName, latest, envName)
 	}
 
-	if envOverride != "" {
-		envPath := filepath.Join(baseDir, "clusters", "envs", envOverride, "app_config.yaml")
-		var envCfg TypeConfig
-		if _, err := os.Stat(envPath); err != nil {
-			envCfg = TypeConfig{InstallList: []string{appName}}
-		} else {
-			loadYAML(envPath, &envCfg)
-			envCfg.InstallList = append(envCfg.InstallList, appName)
-		}
-		sort.Strings(envCfg.InstallList)
-		saveYAML(envPath, envCfg)
-		log.Printf("[ADD] %s added to env %s install list", appName, envOverride)
-	} else {
-		typeCfg.InstallList = append(typeCfg.InstallList, appName)
-		sort.Strings(typeCfg.InstallList)
-		log.Printf("[ADD] %s added to type %s install list", appName, typeName)
-		modified = true
-	}
-
-	if modified {
-		saveYAML(typePath, typeCfg)
-	}
-	createAppSkeleton(appName, typeName, envOverride, app)
+	cfg.InstallList = append(cfg.InstallList, appName)
+	sort.Strings(cfg.InstallList)
+	saveYAML(envPath, cfg)
+	log.Printf("[ADD] %s added to env %s install list", appName, envName)
+	createAppSkeleton(appName, envName, app)
 	return true
 }
 
-// createAppSkeleton creates the directory layout, values placeholders (helm
+// createAppSkeleton creates the directory layout, empty values placeholder (helm
 // apps only), and .gitkeep files for a brand new app. Existing apps are
 // left untouched.
-func createAppSkeleton(appName, typeName, envOverride string, app AppDef) {
+func createAppSkeleton(appName, envName string, app AppDef) {
 	appDir := filepath.Join(manifestsDir, appName)
 	if _, err := os.Stat(appDir); err == nil {
 		return
@@ -1565,46 +1475,15 @@ func createAppSkeleton(appName, typeName, envOverride string, app AppDef) {
 	if app.Type == "helm" {
 		valsDir := filepath.Join(appDir, "values")
 		os.MkdirAll(valsDir, 0755)
-		os.WriteFile(filepath.Join(valsDir, "default.yaml"), []byte("# Helm values for "+appName+", shared across types\n"), 0644)
-		os.WriteFile(filepath.Join(valsDir, typeName+".yaml"), []byte("# Helm values for "+appName+" on "+typeName+"\n"), 0644)
+		os.WriteFile(filepath.Join(valsDir, "default.yaml"), nil, 0644)
 	}
 
-	var envs []string
-	if envOverride != "" {
-		envs = []string{envOverride}
-	} else {
-		envs = matchingEnvs(typeName)
-	}
-	overlays := make([]string, 0, len(envs))
-	for _, env := range envs {
-		ovlDir := filepath.Join(appDir, "overlays", env)
-		ensureGitkeep(filepath.Join(ovlDir, "patches"))
-		ensureGitkeep(filepath.Join(ovlDir, "resources"))
-		overlays = append(overlays, env)
-	}
+	ovlDir := filepath.Join(appDir, "overlays", envName)
+	ensureGitkeep(filepath.Join(ovlDir, "patches"))
+	ensureGitkeep(filepath.Join(ovlDir, "resources"))
 	ensureGitkeep(filepath.Join(appDir, "resources"))
 	ensureGitkeep(filepath.Join(appDir, "patches"))
-	log.Printf("[ADD] %s: created skeleton (overlays: %s, resources/, patches/)", appName, strings.Join(overlays, ","))
-}
-
-func matchingEnvs(typeName string) []string {
-	var envs []string
-	entries, _ := os.ReadDir(filepath.Join(baseDir, "clusters", "envs"))
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		var ec EnvConfig
-		cfgPath := filepath.Join(baseDir, "clusters", "envs", e.Name(), "config.yaml")
-		if _, err := os.Stat(cfgPath); os.IsNotExist(err) {
-			continue
-		}
-		loadYAML(cfgPath, &ec)
-		if ec.Type == typeName {
-			envs = append(envs, e.Name())
-		}
-	}
-	return envs
+	log.Printf("[ADD] %s: created skeleton (overlay: %s, resources/, patches/)", appName, envName)
 }
 
 func fetchLatestVersion(app AppDef) string {

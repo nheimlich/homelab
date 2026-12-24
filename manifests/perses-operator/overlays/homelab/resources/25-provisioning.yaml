@@ -10,7 +10,7 @@ stringData:
     kind: Project
     metadata:
       name: perses
-  globalrole-admin.yaml: |
+  role-admin.yaml: |
     kind: GlobalRole
     metadata:
       name: admin
@@ -18,7 +18,7 @@ stringData:
       permissions:
         - actions: ["*"]
           scopes: ["*"]
-  globalrolebinding-admin.yaml: |
+  rb-admin.yaml: |
     kind: GlobalRoleBinding
     metadata:
       name: admin-nheimlich
@@ -27,7 +27,7 @@ stringData:
       subjects:
         - kind: User
           name: nheimlich
-  datasource-victoriametrics.yaml: |
+  ds-vm.yaml: |
     kind: Datasource
     metadata:
       name: victoriametrics
@@ -39,8 +39,11 @@ stringData:
       plugin:
         kind: PrometheusDatasource
         spec:
-          directUrl: http://victoria-metrics-victoria-metrics-single-server.victoria-metrics.svc.cluster.local:8428
-  datasource-victorialogs.yaml: |
+          proxy:
+            kind: HTTPProxy
+            spec:
+              url: http://victoria-metrics-victoria-metrics-single-server.victoria-metrics.svc.cluster.local:8428
+  ds-vl.yaml: |
     kind: Datasource
     metadata:
       name: victorialogs
@@ -52,4 +55,7 @@ stringData:
       plugin:
         kind: VictoriaLogsDatasource
         spec:
-          directUrl: http://victoria-logs-victoria-logs-single-server.victoria-logs.svc.cluster.local:9428
+          proxy:
+            kind: HTTPProxy
+            spec:
+              url: http://victoria-logs-victoria-logs-single-server.victoria-logs.svc.cluster.local:9428

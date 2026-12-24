@@ -15,12 +15,25 @@ spec:
         app: nginx
     spec:
       serviceAccountName: nginx
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: nginx
-        image: nginx
+        image: nginx:1.27-alpine
+        securityContext:
+          allowPrivilegeEscalation: false
         command: ["sh", "-c", "envsubst < /usr/share/nginx/template/index.html > /usr/share/nginx/html/index.html && nginx -g 'daemon off;'"]
         ports:
         - containerPort: 80
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
         volumeMounts:
         - name: html
           mountPath: /usr/share/nginx/template

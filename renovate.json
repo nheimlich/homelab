@@ -9,12 +9,10 @@
       "description": "Helm chart versions pinned in the versions: map of clusters/*/app_config.yaml (app key == chart name)",
       "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
       "matchStrings": [
-        "(?m)^\\s{4}(?<depName>ceph-csi-drivers|cert-manager|cilium|external-dns|external-secrets|kube-state-metrics|kyverno|ollama|opentelemetry-collector|perses|rook-ceph-cluster|rook-ceph|spegel|spire-crds|spire|tekton-pipelines|velero|victoria-logs|vpa|zot): (?<currentValue>[^\\s#]+)\\s*$"
+        "(?m)^\\s{4}(?<depName>ceph-csi-drivers|external-dns|external-secrets|kube-state-metrics|kyverno|opentelemetry-collector|perses-operator|rook-ceph-cluster|rook-ceph|spire-crds|spire|velero|vpa|zot): (?<currentValue>[^\\s#]+)\\s*$"
       ],
       "datasourceTemplate": "helm",
       "registryUrls": [
-        "https://helm.cilium.io/",
-        "https://charts.jetstack.io",
         "https://charts.external-secrets.io",
         "https://kubernetes-sigs.github.io/external-dns/",
         "https://charts.rook.io/release",
@@ -26,12 +24,63 @@
         "https://kyverno.github.io/kyverno/",
         "https://spiffe.github.io/helm-charts-hardened/",
         "https://vmware-tanzu.github.io/helm-charts",
-        "https://tekton-helm-charts.storage.googleapis.com",
         "https://zotregistry.dev/helm-charts/",
-        "https://helm.otwld.com/",
-        "oci://ghcr.io/spegel-org/helm-charts/spegel",
         "https://charts.fairwinds.com/stable"
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "cilium OCI Helm chart (oci://quay.io/cilium/charts/cilium)",
+      "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
+      "matchStrings": [
+        "(?m)^\\s{4}cilium: (?<currentValue>[^\\s#]+)\\s*$"
+      ],
+      "depNameTemplate": "quay.io/cilium/charts/cilium",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "cert-manager OCI Helm chart (oci://quay.io/jetstack/charts/cert-manager)",
+      "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
+      "matchStrings": [
+        "(?m)^\\s{4}cert-manager: (?<currentValue>[^\\s#]+)\\s*$"
+      ],
+      "depNameTemplate": "quay.io/jetstack/charts/cert-manager",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "spegel OCI Helm chart (oci://ghcr.io/spegel-org/helm-charts/spegel)",
+      "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
+      "matchStrings": [
+        "(?m)^\\s{4}spegel: (?<currentValue>[^\\s#]+)\\s*$"
+      ],
+      "depNameTemplate": "ghcr.io/spegel-org/helm-charts/spegel",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "cnpg: the app key differs from the chart name (cloudnative-pg)",
+      "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
+      "matchStrings": [
+        "(?m)^\\s{4}cnpg: (?<currentValue>[^\\s#]+)\\s*$"
+      ],
+      "depNameTemplate": "cnpg",
+      "packageNameTemplate": "cloudnative-pg",
+      "datasourceTemplate": "helm",
+      "registryUrls": ["https://cloudnative-pg.github.io/charts"]
+    },
+    {
+      "customType": "regex",
+      "description": "victoria-logs: the app key differs from the chart name (victoria-logs-single)",
+      "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
+      "matchStrings": [
+        "(?m)^\\s{4}victoria-logs: (?<currentValue>[^\\s#]+)\\s*$"
+      ],
+      "depNameTemplate": "victoria-logs",
+      "packageNameTemplate": "victoria-logs-single",
+      "datasourceTemplate": "helm",
+      "registryUrls": ["https://victoriametrics.github.io/helm-charts"]
     },
     {
       "customType": "regex",
@@ -143,6 +192,16 @@
         "(?m)^\\s{4}tekton-chains: (?<currentValue>[^\\s#]+)\\s*$"
       ],
       "depNameTemplate": "tektoncd/chains",
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "description": "tekton-pipelines URL component version (tektoncd/pipeline)",
+      "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
+      "matchStrings": [
+        "(?m)^\\s{4}tekton-pipelines: (?<currentValue>[^\\s#]+)\\s*$"
+      ],
+      "depNameTemplate": "tektoncd/pipeline",
       "datasourceTemplate": "github-tags"
     }
   ]

@@ -18,7 +18,13 @@ spec:
   logLevel: info
   logMethodTrace: true
   storage:
-    emptyDir: {}
+    pvcTemplate:
+      accessModes:
+        - ReadWriteOnce
+      storageClassName: ceph-block
+      resources:
+        requests:
+          storage: 1Gi
   serviceAccountName: perses-server
   config:
     database:
@@ -33,9 +39,9 @@ spec:
         - /etc/perses/provisioning
     security:
       enable_auth: true
-      readonly: false
+      readonly: true
       cookie:
-        secure: false
+        secure: true
       authentication:
         disable_sign_up: false
         providers:
@@ -58,9 +64,7 @@ spec:
         provider:
           native:
             enable: true
-            guest_permissions:
-              - actions: [read]
-                scopes: ["*"]
+            guest_permissions: []
   provisioning:
     secretRefs:
       - name: perses-github-oauth
@@ -68,13 +72,13 @@ spec:
       - name: perses-provisioning
         key: project.yaml
       - name: perses-provisioning
-        key: globalrole-admin.yaml
+        key: role-admin.yaml
       - name: perses-provisioning
-        key: globalrolebinding-admin.yaml
+        key: rb-admin.yaml
       - name: perses-provisioning
-        key: datasource-victoriametrics.yaml
+        key: ds-vm.yaml
       - name: perses-provisioning
-        key: datasource-victorialogs.yaml
+        key: ds-vl.yaml
   readinessProbe:
     initialDelaySeconds: 5
     periodSeconds: 10
@@ -92,4 +96,5 @@ spec:
       cpu: 50m
       memory: 256Mi
     limits:
+      cpu: 500m
       memory: 512Mi

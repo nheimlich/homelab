@@ -21,7 +21,7 @@ data:
         - /data/ipam-multi-pool-pre-allocation
   statusbadge.enabled: 'true'
   url: https://cd.nhlabs.org
-  users.anonymous.enabled: 'true'
+  users.anonymous.enabled: 'false'
   admin.enabled: 'false'
   dex.config: |
     connectors:
