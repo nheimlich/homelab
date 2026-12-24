@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: victoria-metrics-victoria-metrics-single-server
+  namespace: victoria-metrics
+spec:
+  ports:
+    - name: mtls
+      port: 8443
+      protocol: TCP
+      targetPort: mtls

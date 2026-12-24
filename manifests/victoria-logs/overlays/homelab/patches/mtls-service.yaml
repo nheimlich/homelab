@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: victoria-logs-victoria-logs-single-server
+  namespace: victoria-logs
+spec:
+  ports:
+    - name: mtls
+      port: 9443
+      protocol: TCP
+      targetPort: mtls

@@ -3,4 +3,5 @@ kind: Kustomization
 resources:
   - ../../components/0.185.0
 patches:
+  - path: patches/mtls-client.yaml
   - path: patches/patch-namespace.yaml

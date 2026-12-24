@@ -1,0 +1,129 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: perses-mtls-proxy
+  namespace: perses
+  labels:
+    app: perses-mtls-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: perses-mtls-proxy
+  template:
+    metadata:
+      labels:
+        app: perses-mtls-proxy
+    spec:
+      serviceAccountName: perses-server
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mtls-vm
+          image: docker.io/ghostunnel/ghostunnel:v1.12.0-distroless
+          args:
+            - client
+            - --listen=0.0.0.0:8428
+            - --unsafe-listen
+            - --target=victoria-metrics-victoria-metrics-single-server.victoria-metrics.svc.cluster.local:8443
+            - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
+            - --verify-uri=spiffe://nhlabs.org/ns/victoria-metrics/sa/victoria-metrics-victoria-metrics-single-server
+          ports:
+            - name: vm
+              containerPort: 8428
+              protocol: TCP
+          volumeMounts:
+            - name: spiffe-workload-api
+              mountPath: /spiffe-workload-api
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+        - name: mtls-vl
+          image: docker.io/ghostunnel/ghostunnel:v1.12.0-distroless
+          args:
+            - client
+            - --listen=0.0.0.0:9428
+            - --unsafe-listen
+            - --target=victoria-logs-victoria-logs-single-server.victoria-logs.svc.cluster.local:9443
+            - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
+            - --verify-uri=spiffe://nhlabs.org/ns/victoria-logs/sa/default
+          ports:
+            - name: vl
+              containerPort: 9428
+              protocol: TCP
+          volumeMounts:
+            - name: spiffe-workload-api
+              mountPath: /spiffe-workload-api
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: spiffe-workload-api
+          csi:
+            driver: csi.spiffe.io
+            readOnly: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: perses-mtls-proxy
+  namespace: perses
+spec:
+  selector:
+    app: perses-mtls-proxy
+  ports:
+    - name: vm
+      port: 8428
+      protocol: TCP
+      targetPort: vm
+    - name: vl
+      port: 9428
+      protocol: TCP
+      targetPort: vl
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: perses-mtls-proxy-ingress
+  namespace: perses
+spec:
+  endpointSelector:
+    matchLabels:
+      app: perses-mtls-proxy
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: perses
+            app.kubernetes.io/instance: perses
+            app.kubernetes.io/component: server
+      toPorts:
+        - ports:
+            - port: "8428"
+              protocol: TCP
+            - port: "9428"
+              protocol: TCP

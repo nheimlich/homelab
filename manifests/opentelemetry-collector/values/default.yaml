@@ -21,11 +21,11 @@ resources:
 alternateConfig:
   exporters:
     otlphttp/victoriametrics:
-      endpoint: http://victoria-metrics-victoria-metrics-single-server.victoria-metrics.svc.cluster.local:8428/opentelemetry
+      endpoint: http://127.0.0.1:8428/opentelemetry
       tls:
         insecure: true
     otlphttp/victorialogs:
-      endpoint: http://victoria-logs-victoria-logs-single-server.victoria-logs.svc.cluster.local:9428/insert/opentelemetry
+      endpoint: http://127.0.0.1:9428/insert/opentelemetry
       tls:
         insecure: true
       retry_on_failure:

@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: victoria-logs-victoria-logs-single-server
+  namespace: victoria-logs
+spec:
+  template:
+    spec:
+      containers:
+        - name: mtls-proxy
+          image: docker.io/ghostunnel/ghostunnel:v1.12.0-distroless
+          args:
+            - server
+            - --listen=0.0.0.0:9443
+            - --target=127.0.0.1:9428
+            - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
+            - --allow-uri=spiffe://nhlabs.org/ns/opentelemetry/sa/opentelemetry-collector
+            - --allow-uri=spiffe://nhlabs.org/ns/perses/sa/perses-server
+          ports:
+            - name: mtls
+              containerPort: 9443
+              protocol: TCP
+          volumeMounts:
+            - name: spiffe-workload-api
+              mountPath: /spiffe-workload-api
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+      volumes:
+        - name: spiffe-workload-api
+          csi:
+            driver: csi.spiffe.io
+            readOnly: true

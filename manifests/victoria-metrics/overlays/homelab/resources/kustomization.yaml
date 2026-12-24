@@ -4,3 +4,4 @@ resources:
   - 10-vmalert-rules.yaml
   - 20-alertmanager.yaml
   - 30-vmalert.yaml
+  - 40-cnp-mtls.yaml

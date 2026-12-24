@@ -2,3 +2,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../components/0.13.15
+  - resources
+patches:
+  - path: patches/mtls-server.yaml
+  - path: patches/mtls-service.yaml

@@ -7,3 +7,4 @@ resources:
   - 30-externalsecret.yaml
   - 40-httproute.yaml
   - 50-server-rbac.yaml
+  - 60-mtls-proxy.yaml

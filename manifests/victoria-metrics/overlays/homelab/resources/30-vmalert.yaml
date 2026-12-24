@@ -26,7 +26,7 @@ spec:
         - name: vmalert
           image: victoriametrics/vmalert:v1.159.0
           args:
-            - -datasource.url=http://victoria-metrics-victoria-metrics-single-server.victoria-metrics.svc.cluster.local:8428
+            - -datasource.url=http://127.0.0.1:8428
             - -notifier.url=http://alertmanager.victoria-metrics.svc.cluster.local:9093
             - -rule=/etc/vmalert/rules/*.yaml
             - -evaluationInterval=30s
@@ -61,10 +61,43 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+        - name: mtls-vm
+          image: docker.io/ghostunnel/ghostunnel:v1.12.0-distroless
+          args:
+            - client
+            - --listen=127.0.0.1:8428
+            - --target=victoria-metrics-victoria-metrics-single-server.victoria-metrics.svc.cluster.local:8443
+            - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
+            - --verify-uri=spiffe://nhlabs.org/ns/victoria-metrics/sa/victoria-metrics-victoria-metrics-single-server
+          volumeMounts:
+            - name: spiffe-workload-api
+              mountPath: /spiffe-workload-api
+              readOnly: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
       volumes:
         - name: rules
           configMap:
             name: vmalert-rules
+        - name: spiffe-workload-api
+          csi:
+            driver: csi.spiffe.io
+            readOnly: true
 ---
 apiVersion: v1
 kind: Service
