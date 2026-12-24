@@ -9,8 +9,6 @@ resources:
   - deployment.yaml
   - role.yaml
   - rolebinding.yaml
-  - secret.yaml
   - service.yaml
   - serviceaccount.yaml
-  - volumesnapshotlocation.yaml
 namespace: velero

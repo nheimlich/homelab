@@ -3,6 +3,3 @@ kind: Kustomization
 resources:
   - ../../components/12.2.6
   - resources
-patches:
-  - path: patches/backupstoragelocation-patch.yaml
-  - path: patches/volumesnapshotlocation-patch.yaml

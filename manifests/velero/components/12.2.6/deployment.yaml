@@ -28,7 +28,6 @@ spec:
         prometheus.io/path: /metrics
         prometheus.io/port: "8085"
         prometheus.io/scrape: "true"
-        checksum/secret: b9754ca4d83dab2f2e3ce5d2f763c69ed92c2298dc2737084680716557250af3
     spec:
       restartPolicy: Always
       serviceAccountName: velero-server
@@ -100,10 +99,17 @@ spec:
             - name: ALIBABA_CLOUD_CREDENTIALS_FILE
               value: /credentials/cloud
       dnsPolicy: ClusterFirst
+      initContainers:
+        - image: velero/velero-plugin-for-aws:v1.13.1
+          imagePullPolicy: IfNotPresent
+          name: velero-plugin-for-aws
+          volumeMounts:
+          - mountPath: /target
+            name: plugins
       volumes:
         - name: cloud-credentials
           secret:
-            secretName: velero
+            secretName: velero-rgw-credentials
         - name: plugins
           emptyDir: {}
         - name: scratch

@@ -9,8 +9,11 @@ metadata:
     app.kubernetes.io/instance: velero
     app.kubernetes.io/version: 1.18.2
 spec:
-  credential:
-  provider:
+  provider: aws
   accessMode: ReadWrite
   objectStorage:
-    bucket: ""
+    bucket: "velero-backups"
+  config:
+    region: "us-east-1"
+    s3ForcePathStyle: "true"
+    s3Url: "http://rook-ceph-rgw-rgw-store.rook-ceph.svc.cluster.local:80"
