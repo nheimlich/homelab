@@ -9,7 +9,7 @@ metadata:
     app.kubernetes.io/part-of: cilium
     app.kubernetes.io/component: networking
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: hubble.nhlabs.org
+    external-dns.kubernetes.io/hostname: hubble.nhlabs.org
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

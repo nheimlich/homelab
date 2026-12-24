@@ -8,7 +8,7 @@ metadata:
     app.kubernetes.io/instance: perses
     app.kubernetes.io/component: networking
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: monitoring.nhlabs.org
+    external-dns.kubernetes.io/hostname: monitoring.nhlabs.org
 spec:
   hostnames:
     - monitoring.nhlabs.org

@@ -6,7 +6,7 @@ metadata:
   labels:
     cdi.kubevirt.io: "cdi-uploadproxy"
   annotations:
-    external-dns.alpha.kubernetes.io/hostname: cdi-uploadproxy.nhlabs.org
+    external-dns.kubernetes.io/hostname: cdi-uploadproxy.nhlabs.org
 spec:
   type: LoadBalancer
   ports:
