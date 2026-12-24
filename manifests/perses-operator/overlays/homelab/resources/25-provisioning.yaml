@@ -26,7 +26,7 @@ stringData:
       role: admin
       subjects:
         - kind: User
-          name: nheimlich
+          name: nolan.heimlich
   ds-vm.yaml: |
     kind: Datasource
     metadata:
