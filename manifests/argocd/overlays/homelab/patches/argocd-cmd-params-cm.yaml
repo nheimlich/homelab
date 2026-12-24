@@ -5,4 +5,5 @@ metadata:
   name: argocd-cmd-params-cm
 data:
   server.insecure: "true"
+  server.enable.gzip: "true"
   reposerver.allow.oob.symlinks: "true"

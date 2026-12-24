@@ -90,24 +90,10 @@ content: |
 ---
 apiVersion: v1alpha1
 kind: KubeletConfig
-\$patch: delete
----
-machine:
-  kubelet:
-    image: "ghcr.io/siderolabs/kubelet:${kubernetes_version}"
-    defaultRuntimeSeccompProfileEnabled: true
-    disableManifestsDirectory: true
-    extraMounts:
-      - destination: /var/local-path-provisioner
-        type: bind
-        source: /var/local-path-provisioner
-        options:
-          - bind
-          - rshared
-          - rw
-    extraArgs:
-      rotate-server-certificates: true
-      feature-gates: "InPlacePodVerticalScaling=true"
+image: "ghcr.io/siderolabs/kubelet:${kubernetes_version}"
+defaultRuntimeSeccompProfileEnabled: true
+config:
+  rotateServerCertificates: true
 ---
 apiVersion: v1alpha1
 kind: UnattendedInstallConfig
@@ -138,6 +124,10 @@ kind: KubeAPIServerConfig
 extraArgs:
     service-account-issuer: "${oidc_issuer}"
     api-audiences: "https://${network}${lbvip}:6443,${wif_audience}"
+    profiling: "false"
+    audit-log-maxage: "30"
+    audit-log-maxbackup: "10"
+    audit-log-maxsize: "100"
 ---
 apiVersion: v1alpha1
 kind: KubeAuditPolicyConfig
@@ -156,11 +146,20 @@ configuration:
     defaults:
         enforce: baseline
         audit: restricted
+        warn: restricted
 ---
 apiVersion: v1alpha1
 kind: KubeControllerManagerConfig
 extraArgs:
     terminated-pod-gc-threshold: "1000"
+    profiling: "false"
+    bind-address: "127.0.0.1"
+---
+apiVersion: v1alpha1
+kind: KubeSchedulerConfig
+extraArgs:
+    profiling: "false"
+    bind-address: "127.0.0.1"
 ---
 apiVersion: v1alpha1
 kind: KubeInlineManifestConfig
@@ -228,7 +227,7 @@ manifest: |-
             type: DirectoryOrCreate
         containers:
         - name: bootstrap-install
-          image: alpine/curl
+          image: alpine/curl:8.24.0
           volumeMounts:
           - name: bootstrap-log
             mountPath: /var/log/bootstrap

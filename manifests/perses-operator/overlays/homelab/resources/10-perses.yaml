@@ -84,6 +84,12 @@ spec:
         key: ds-vl.yaml
       - name: perses-provisioning
         key: dash-cluster.yaml
+      - name: perses-provisioning
+        key: dash-nodes.yaml
+      - name: perses-provisioning
+        key: dash-workloads.yaml
+      - name: perses-provisioning
+        key: dash-platform.yaml
   readinessProbe:
     initialDelaySeconds: 5
     periodSeconds: 10

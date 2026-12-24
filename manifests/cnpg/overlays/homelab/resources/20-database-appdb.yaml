@@ -1,0 +1,11 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: homelab-appdb
+  namespace: database
+spec:
+  name: appdb
+  owner: app
+  cluster:
+    name: homelab-pg
+  databaseReclaimPolicy: delete

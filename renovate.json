@@ -136,16 +136,6 @@
     },
     {
       "customType": "regex",
-      "description": "local-path URL component version (rancher/local-path-provisioner)",
-      "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
-      "matchStrings": [
-        "(?m)^\\s{4}local-path: (?<currentValue>[^\\s#]+)\\s*$"
-      ],
-      "depNameTemplate": "rancher/local-path-provisioner",
-      "datasourceTemplate": "github-tags"
-    },
-    {
-      "customType": "regex",
       "description": "metrics-server URL component version (kubernetes-sigs/metrics-server)",
       "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
       "matchStrings": [

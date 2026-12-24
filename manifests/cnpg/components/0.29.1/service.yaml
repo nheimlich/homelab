@@ -1,0 +1,19 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cnpg-webhook-service
+  namespace: cnpg-system
+  labels:
+    app.kubernetes.io/name: cloudnative-pg
+    app.kubernetes.io/instance: cnpg
+    app.kubernetes.io/version: "1.30.1"
+spec:
+  type: ClusterIP
+  ports:
+  - port: 443
+    targetPort: webhook-server
+    name: webhook-server
+  selector:
+    app.kubernetes.io/name: cloudnative-pg
+    app.kubernetes.io/instance: cnpg

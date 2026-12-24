@@ -1,0 +1,167 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: drop-all-capabilities
+  annotations:
+    policies.kyverno.io/title: Drop All Capabilities
+    policies.kyverno.io/category: Pod Security Standards (Restricted)
+    policies.kyverno.io/severity: medium
+spec:
+  validationActions:
+    - Audit
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values:
+            - kube-system
+            - kube-public
+            - kube-node-lease
+            - opentelemetry
+            - spire-system
+            - cert-manager
+            - cnpg-system
+            - kyverno
+            - envoy-gateway-system
+            - rook-ceph
+            - kubevirt
+            - cdi
+            - spegel
+            - victoria-metrics
+            - victoria-logs
+            - database
+            - argocd
+            - external-dns
+            - external-secrets
+            - pipelines-as-code
+            - tekton-pipelines
+            - tekton-pipelines-resolvers
+            - velero
+            - zot
+            - talos
+            - okd
+            - talos-sno
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  validations:
+    - expression: "object.spec.containers.all(c, has(c.securityContext) && has(c.securityContext.capabilities) && has(c.securityContext.capabilities.drop) && 'ALL' in c.securityContext.capabilities.drop)"
+      message: "Containers should drop ALL Linux capabilities."
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-read-only-rootfs
+  annotations:
+    policies.kyverno.io/title: Require Read-Only Root Filesystem
+    policies.kyverno.io/category: Best Practices
+    policies.kyverno.io/severity: medium
+spec:
+  validationActions:
+    - Audit
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values:
+            - kube-system
+            - kube-public
+            - kube-node-lease
+            - opentelemetry
+            - spire-system
+            - cert-manager
+            - cnpg-system
+            - kyverno
+            - envoy-gateway-system
+            - rook-ceph
+            - kubevirt
+            - cdi
+            - spegel
+            - victoria-metrics
+            - victoria-logs
+            - database
+            - argocd
+            - external-dns
+            - external-secrets
+            - pipelines-as-code
+            - tekton-pipelines
+            - tekton-pipelines-resolvers
+            - velero
+            - zot
+            - talos
+            - okd
+            - talos-sno
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  validations:
+    - expression: "object.spec.containers.all(c, has(c.securityContext) && has(c.securityContext.readOnlyRootFilesystem) && c.securityContext.readOnlyRootFilesystem == true)"
+      message: "Containers should set securityContext.readOnlyRootFilesystem to true."
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-host-path
+  annotations:
+    policies.kyverno.io/title: Disallow hostPath Volumes
+    policies.kyverno.io/category: Pod Security Standards (Baseline)
+    policies.kyverno.io/severity: high
+spec:
+  validationActions:
+    - Audit
+  evaluation:
+    background:
+      enabled: true
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values:
+            - kube-system
+            - kube-public
+            - kube-node-lease
+            - opentelemetry
+            - spire-system
+            - cert-manager
+            - cnpg-system
+            - kyverno
+            - envoy-gateway-system
+            - rook-ceph
+            - kubevirt
+            - cdi
+            - spegel
+            - victoria-metrics
+            - victoria-logs
+            - database
+            - argocd
+            - external-dns
+            - external-secrets
+            - pipelines-as-code
+            - tekton-pipelines
+            - tekton-pipelines-resolvers
+            - velero
+            - zot
+            - talos
+            - okd
+            - talos-sno
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  validations:
+    - expression: "!has(object.spec.volumes) || object.spec.volumes.all(v, !has(v.hostPath))"
+      message: "Pods should not mount hostPath volumes."

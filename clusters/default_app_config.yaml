@@ -22,13 +22,6 @@ apps:
     create_namespace: true
     github_repo: "kubevirt/containerized-data-importer"
 
-  local-path:
-    type: url
-    url: "https://raw.githubusercontent.com/rancher/local-path-provisioner/refs/tags/${VERSION}/deploy/local-path-storage.yaml"
-    namespace: local-path-storage
-    create_namespace: true
-    github_repo: "rancher/local-path-provisioner"
-
   metrics-server:
     type: url
     url: "https://github.com/kubernetes-sigs/metrics-server/releases/download/${VERSION}/components.yaml"

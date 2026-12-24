@@ -57,7 +57,7 @@ else
 fi
 
 echo "=== HTTPS Endpoints ==="
-for host in "cd${suffix}" "hubble${suffix}" "monitoring${suffix}"; do
+for host in "cd${suffix}" "hubble${suffix}" "monitoring${suffix}" "id${suffix}"; do
   code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 "https://${host}" || true)
   if [[ "${code}" =~ ^(200|301|302|307|308|401|403)$ ]]; then
     pass "https://${host} responded HTTP ${code}"

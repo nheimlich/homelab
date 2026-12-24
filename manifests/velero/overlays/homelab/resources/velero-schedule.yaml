@@ -1,0 +1,16 @@
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: homelab-daily
+  namespace: velero
+spec:
+  schedule: "0 3 * * *"
+  template:
+    ttl: 168h0m0s
+    includedNamespaces:
+      - pocket-id
+      - perses
+      - victoria-metrics
+      - victoria-logs
+    snapshotVolumes: false
+    defaultVolumesToFsBackup: false

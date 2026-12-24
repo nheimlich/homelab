@@ -98,5 +98,6 @@ name: cluster-bootstrap
   kubectl -n kube-system rollout status deploy/cilium-operator --timeout=5m
   kubectl -n kube-system rollout restart daemonset/cilium
   kubectl -n kube-system rollout status daemonset/cilium --timeout=5m
+  "$(dirname "$0")/pocket-id-state.sh" restore
 }
 bootstrap
