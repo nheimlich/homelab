@@ -4,3 +4,4 @@ resources:
   - httproute.yaml
   - pvc.yaml
   - zot-oauth2-proxy.yaml
+  - cnp.yaml

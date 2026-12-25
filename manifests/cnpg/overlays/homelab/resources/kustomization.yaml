@@ -4,3 +4,4 @@ resources:
   - 00-namespace.yaml
   - 10-cluster.yaml
   - 20-database-appdb.yaml
+  - 30-cnp.yaml

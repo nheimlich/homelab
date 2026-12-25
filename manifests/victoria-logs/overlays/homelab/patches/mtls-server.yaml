@@ -6,6 +6,9 @@ metadata:
 spec:
   template:
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: mtls-proxy
           image: docker.io/ghostunnel/ghostunnel:v1.12.0-distroless

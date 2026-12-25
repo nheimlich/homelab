@@ -3,3 +3,4 @@ kind: Kustomization
 resources:
   - http_redirect.yaml
   - http_route.yaml
+  - cnp.yaml
