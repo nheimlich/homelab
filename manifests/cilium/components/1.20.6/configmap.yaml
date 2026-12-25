@@ -9,8 +9,16 @@ data:
   # nodes by setting how they are stored. The options are "crd", "kvstore" or
   # "doublewrite-readkvstore" / "doublewrite-readcrd".
   # - "crd" stores identities in kubernetes as CRDs (custom resource definition).
+  #   These can be queried with:
+  #     kubectl get ciliumid
   # - "kvstore" stores identities in an etcd kvstore, that is
+  #   configured below. Cilium versions before 1.6 supported only the kvstore
+  #   backend. Upgrades from these older cilium versions should continue using
+  #   the kvstore by commenting out the identity-allocation-mode below, or
+  #   setting it to "kvstore".
   # - "doublewrite" modes store identities in both the kvstore and CRDs. This is useful
+  #   for seamless migrations from the kvstore mode to the crd mode. Consult the
+  #   documentation for more information on how to perform the migration.
   identity-allocation-mode: crd
   identity-heartbeat-timeout: "30m0s"
   identity-gc-interval: "15m0s"
@@ -130,6 +138,9 @@ data:
   cluster-id: "0"
   # Encapsulation mode for communication between nodes
   # Possible values:
+  #   - disabled
+  #   - vxlan (default)
+  #   - geneve
   routing-mode: "tunnel"
   tunnel-protocol: "vxlan"
   tunnel-source-port-range: "0-0"

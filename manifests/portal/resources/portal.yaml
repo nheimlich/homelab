@@ -92,7 +92,7 @@ spec:
               mountPath: /svid
       containers:
         - name: portal
-          image: zot.nhlabs.org/portal:7620e2c@sha256:131791157b7a4041584f75b7bcaa82b7d8bd398bff5f23f5afd821dd0f714d3d
+          image: zot.nhlabs.org/portal:e14194f
           ports:
             - containerPort: 8080
               name: http

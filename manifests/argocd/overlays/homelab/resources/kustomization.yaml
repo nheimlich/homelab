@@ -1,6 +1,6 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - cnp.yaml
   - http_redirect.yaml
   - http_route.yaml
-  - cnp.yaml
