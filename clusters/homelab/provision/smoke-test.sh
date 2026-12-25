@@ -1,16 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CONFIG_FILE="$(dirname "$0")/config.sh"
-if [[ -f ${CONFIG_FILE} ]]; then
-  source "${CONFIG_FILE}"
-else
-  echo "Error: Missing ${CONFIG_FILE}" >&2
-  exit 1
-fi
-
-: "${stat_data:?Error: stat_data is not set}"
-: "${suffix:?Error: suffix is not set}"
+source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 
 failures=0
 pass() { printf '[PASS] %s\n' "$1"; }
@@ -26,11 +17,17 @@ else
 fi
 
 echo "=== ArgoCD ==="
+ceph_health=$(kubectl -n rook-ceph get cephcluster -o jsonpath='{.items[0].status.ceph.health}' 2>/dev/null || true)
 out_of_sync=$(kubectl -n argocd get applications.argoproj.io -o jsonpath='{range .items[?(@.status.sync.status!="Synced")]}{.metadata.name}{"\n"}{end}' 2>/dev/null || true)
-if [[ -z "${out_of_sync}" ]]; then
-  pass "All ArgoCD Applications Synced"
+degraded=$(kubectl -n argocd get applications.argoproj.io -o jsonpath='{range .items[?(@.status.health.status=="Degraded")]}{.metadata.name}{"\n"}{end}' 2>/dev/null || true)
+if [[ "${ceph_health}" == "HEALTH_WARN" ]]; then
+  degraded="$(grep -vx 'rook-ceph-cluster' <<< "${degraded}" || true)"
+fi
+if [[ -z "${out_of_sync}" && -z "${degraded}" ]]; then
+  pass "All ArgoCD Applications Synced and non-Degraded"
 else
-  fail "Out-of-sync ArgoCD Applications: $(echo "${out_of_sync}" | tr '\n' ' ')"
+  [[ -n "${out_of_sync}" ]] && fail "Out-of-sync ArgoCD Applications: $(echo "${out_of_sync}" | tr '\n' ' ')"
+  [[ -n "${degraded}" ]] && fail "Degraded ArgoCD Applications: $(echo "${degraded}" | tr '\n' ' ')"
 fi
 
 echo "=== External Secrets / WIF ==="
@@ -49,7 +46,6 @@ else
 fi
 
 echo "=== Ceph Storage ==="
-ceph_health=$(kubectl -n rook-ceph get cephcluster -o jsonpath='{.items[0].status.ceph.health}' 2>/dev/null || true)
 if [[ "${ceph_health}" == "HEALTH_OK" || "${ceph_health}" == "HEALTH_WARN" ]]; then
   pass "Ceph health: ${ceph_health}"
 else
@@ -58,7 +54,7 @@ fi
 
 echo "=== HTTPS Endpoints ==="
 for host in "cd${suffix}" "hubble${suffix}" "monitoring${suffix}" "id${suffix}"; do
-  code=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 "https://${host}" || true)
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "https://${host}" || true)
   if [[ "${code}" =~ ^(200|301|302|307|308|401|403)$ ]]; then
     pass "https://${host} responded HTTP ${code}"
   else

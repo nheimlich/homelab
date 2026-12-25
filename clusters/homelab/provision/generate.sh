@@ -1,26 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
-CONFIG_FILE="$(dirname "$0")/config.sh"
-if [[ -f ${CONFIG_FILE} ]]; then
-  source "${CONFIG_FILE}"
-else
-  echo "Error: Missing ${CONFIG_FILE}" >&2
-  exit 1
-fi
-
-: "${stat_data:?Error: stat_data is not set}"
-: "${network:?Error: network is not set}"
-: "${install_disk:?Error: install_disk is not set}"
-: "${image:?Error: image is not set}"
-: "${kubernetes_version:?Error: kubernetes_version is not set}"
-: "${lbvip:?Error: lbvip is not set}"
-: "${gcp_project_id:?Error: gcp_project_id is not set}"
-: "${oidc_issuer:?Error: oidc_issuer is not set}"
-: "${wif_audience:?Error: wif_audience is not set}"
+source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../" && pwd)"
 
-gcloud secrets versions access latest --secret=talos-secrets --project="${gcp_project_id}" > secrets.yaml
+(
+  umask 077
+  gcloud secrets versions access latest --secret=talos-secrets --project="${gcp_project_id}" > secrets.yaml
+)
 
 JWKS_TMP="$(mktemp)"
 "${REPO_ROOT}/scripts/gen-oidc-jwk" secrets.yaml "${JWKS_TMP}" > /dev/null
@@ -33,8 +20,15 @@ rm -f "${JWKS_TMP}"
 
 generate_configs() {
   mkdir -p configs/patches
+  local -a sans=()
+  for pair in "${stat_data[@]}"; do
+    IFS=":" read -r n i <<< "${pair}"
+    sans+=("${network}${i}" "${n}" "${n}.nhlabs.local")
+  done
+  local additional_sans
+  additional_sans="$(IFS=,; echo "${sans[*]}")"
   talosctl gen config "${cluster_name}" --with-secrets secrets.yaml https://"${network}${lbvip}":6443 --force --additional-sans \
-    "${network}"111,"${network}"112,"${network}"113,sol,clu,ion,sol.nhlabs.local,clu.nhlabs.local,ion.nhlabs.local --with-docs=false \
+    "${additional_sans}" --with-docs=false \
     --install-image "${image}" --kubernetes-version "${kubernetes_version}" --output-types controlplane -o controlplane.yaml
   for pair in "${stat_data[@]}"; do
     IFS=":" read -r n i <<< "${pair}"
@@ -166,6 +160,12 @@ kind: KubeInlineManifestConfig
 name: cluster-bootstrap
 manifest: |-
   ---
+  apiVersion: v1
+  kind: ServiceAccount
+  metadata:
+    name: bootstrap-install
+    namespace: kube-system
+  ---
   apiVersion: rbac.authorization.k8s.io/v1
   kind: ClusterRoleBinding
   metadata:
@@ -176,7 +176,7 @@ manifest: |-
     name: cluster-admin
   subjects:
   - kind: ServiceAccount
-    name: default
+    name: bootstrap-install
     namespace: kube-system
   ---
   apiVersion: batch/v1
@@ -217,8 +217,7 @@ manifest: |-
                 - matchExpressions:
                     - key: node-role.kubernetes.io/control-plane
                       operator: Exists
-        serviceAccount: default
-        serviceAccountName: default
+        serviceAccountName: bootstrap-install
         hostNetwork: true
         volumes:
         - name: bootstrap-log
@@ -287,6 +286,7 @@ manifest: |-
                 kubectl delete clusterrolebinding bootstrap-admin --wait=false > /dev/null 2>&1 || true
                 sleep 10
               done
+              kubectl delete serviceaccount -n kube-system bootstrap-install --ignore-not-found --wait=false > /dev/null 2>&1 || true
 
               echo "Bootstrap complete!"
 EOF

@@ -1,17 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CONFIG_FILE="$(dirname "$0")/config.sh"
-if [[ -f ${CONFIG_FILE} ]]; then
-  source "${CONFIG_FILE}"
-else
-  echo "Error: Missing ${CONFIG_FILE}" >&2
-  exit 1
-fi
-: "${cluster_name:?Error: cluster_name is not set}"
-: "${image:?Error: image is not set}"
-: "${network:?Error: network is not set}"
-: "${stat_data:?Error: stat_data is not set}"
+source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 
 BUMP="${BUMP:-0}"
 for arg in "$@"; do
@@ -27,7 +17,8 @@ done
 IFS=":" read -r _ first_i <<< "${stat_data[0]}"
 CTX="${cluster_name}"
 NODE="${network}${first_i}"
-INSTALLER_BASE="${image%:*}"
+image_no_digest="${image%@*}"
+INSTALLER_BASE="${image_no_digest%:*}"
 
 pick_version() {
   local json=$1; local prefix=$2
@@ -72,7 +63,7 @@ check_upgrade() {
   fi
 }
 
-CUR_TALOS=$(talosctl version --short 2>/dev/null | grep -E 'Tag:' | awk '{print $2}' | tr -d 'v' | head -n1 || true)
+CUR_TALOS=$(talosctl version --short -n "${NODE}" -e "${NODE}" 2>/dev/null | awk '/^Server:/{f=1} f && /Tag:/{gsub(/^v/,"",$2); print $2; exit}' || true)
 CUR_K8S=$(kubectl get --raw /version 2>/dev/null | sed -nE 's/.*"gitVersion": "v?([0-9.]+).*/\1/p' | head -n1 || true)
 
 check_upgrade "Talos" "siderolabs/talos" "${CUR_TALOS}" \

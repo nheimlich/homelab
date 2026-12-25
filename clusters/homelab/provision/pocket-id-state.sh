@@ -27,7 +27,7 @@ case "${cmd}" in
     until kubectl -n "${NS}" get secret pocket-id-secret >/dev/null 2>&1; do sleep 5; done
     until kubectl -n "${NS}" rollout status deploy/pocket-id --timeout=5m >/dev/null 2>&1; do sleep 5; done
     key_b64=$(base64 < "${KEY_FILE}" | tr -d '\n')
-    kubectl -n "${NS}" patch secret pocket-id-secret --type=merge -p "{\"data\":{\"ENCRYPTION_KEY\":\"${key_b64}\"}}"
+    printf '{"data":{"ENCRYPTION_KEY":"%s"}}\n' "${key_b64}" | kubectl -n "${NS}" patch secret pocket-id-secret --type=merge --patch-file /dev/stdin
     kubectl -n "${NS}" rollout restart deploy/pocket-id
     kubectl -n "${NS}" rollout status deploy/pocket-id --timeout=120s
     kubectl -n "${NS}" exec -i deploy/pocket-id -- /app/pocket-id import --path - --yes --forcefully-acquire-lock < "${ZIP_FILE}"

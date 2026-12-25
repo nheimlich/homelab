@@ -1,25 +1,29 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CONFIG_FILE="$(dirname "$0")/config.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 OUTPUT_FILE="dhcp_data.sh"
-if [[ -f ${CONFIG_FILE} ]]; then
-  source "${CONFIG_FILE}"
-else
-  echo "Error: Missing ${CONFIG_FILE}" >&2
-  exit 1
-fi
-: "${network:?Error: network is not set}"
-: "${gcp_project_id:?Error: gcp_project_id is not set}"
+
 dhcp_setup() {
+  local macs_json exclude_re
+  local -a excluded=("${lbvip}$")
+  for pair in "${stat_data[@]}"; do
+    excluded+=("${pair#*:}$")
+  done
+  exclude_re="$(IFS='|'; echo "${excluded[*]}")"
+
   echo "Updating ARP cache (requires sudo)..."
   sudo arp -a -d > /dev/null
   sudo nmap -T4 -sP -n "${network}2-100" > /dev/null
+
+  macs_json="$(gcloud secrets versions access latest --secret="talos-macaddr" --project="${gcp_project_id}")"
+  : > "${OUTPUT_FILE}"
+
   for i in "${!dhcp_data[@]}"; do
     IFS=":" read -r name _ <<< "${dhcp_data[${i}]}"
-    mac_addr=$(gcloud secrets versions access latest --secret="talos-macaddr" --project="${gcp_project_id}" | jq -r --arg n "${name}" '.[$n]' | tr '[:upper:]' '[:lower:]' | cut -d ':' -f 4,5,6)
+    mac_addr="$(jq -r --arg n "${name}" '.[$n] // empty' <<< "${macs_json}" | tr '[:upper:]' '[:lower:]' | cut -d ':' -f 4,5,6)"
     if [[ -n ${mac_addr} ]]; then
-      ip=$(arp -an | grep -E "${mac_addr}" | awk '{print $2}' | sed 's/[()]//g' | grep -Eo '[0-9]{1,3}$' | grep -Ev "111$|112$|113$|115$")
+      ip="$(arp -an | grep -E "${mac_addr}" | awk '{print $2}' | sed 's/[()]//g' | grep -Eo '[0-9]{1,3}$' | grep -Ev "${exclude_re}" || true)"
       if [[ -z ${ip} ]]; then
         echo "IP not found for ${name}"
       fi

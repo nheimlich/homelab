@@ -2,17 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-CONFIG_FILE="${SCRIPT_DIR}/config.sh"
-if [[ -f ${CONFIG_FILE} ]]; then
-  source "${CONFIG_FILE}"
-else
-  echo "Error: Missing ${CONFIG_FILE}" >&2
-  exit 1
-fi
-
-: "${stat_data:?Error: stat_data is not set}"
-: "${network:?Error: network is not set}"
-: "${cluster_name:?Error: cluster_name is not set}"
+source "${SCRIPT_DIR}/config.sh"
 
 if [[ "${FORCE:-0}" != "1" ]]; then
   read -r -p "This will WIPE and REBUILD cluster ${cluster_name} (${#stat_data[@]} nodes). Type 'rebuild' to continue: " confirm
@@ -40,7 +30,7 @@ for attempt in $(seq 1 30); do
     source ./dhcp_data.sh
     all_up=1
     for pair in "${dhcp_data[@]}"; do
-      IFS=":" read -r n i <<< "${pair}"
+      IFS=":" read -r _ i <<< "${pair}"
       if ! nc -z -w 2 "${network}${i}" 50000 2>/dev/null; then
         all_up=0
       fi

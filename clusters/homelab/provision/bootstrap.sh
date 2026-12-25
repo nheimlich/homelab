@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-CONFIG_FILE="$(dirname "$0")/config.sh"
-if [[ -f ${CONFIG_FILE} ]]; then
-  source "${CONFIG_FILE}"
-else
-  echo "Error: Missing ${CONFIG_FILE}" >&2
-  exit 1
-fi
+source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 source "./dhcp_data.sh"
 bootstrap() {
   printf "waiting for nodes to come online...\n"
@@ -34,7 +28,7 @@ bootstrap() {
   for pair in "${stat_data[@]}"; do
     IFS=":" read -r n i <<< "${pair}"
     printf "validating certificate issued for %s\n" "${n}"
-    until openssl s_client -connect "${network}${i}:50000" -showcerts < /dev/null 2> /dev/null | openssl x509 -noout -text | grep -q "Subject: CN=${n}"; do
+    until grep -q "Subject: CN=${n}" <<< "$(openssl s_client -connect "${network}${i}:50000" -showcerts < /dev/null 2> /dev/null | openssl x509 -noout -text 2>/dev/null || true)"; do
       echo "Retrying..."
       sleep 5
     done
@@ -65,10 +59,12 @@ bootstrap() {
       echo "bootstrap-install job failed; node logs:"
       for pair in "${stat_data[@]}"; do
         IFS=":" read -r n i <<< "${pair}"
-        if talosctl -n "${network}${i}" -e "${network}${i}" read /var/log/bootstrap/bootstrap-install.log > "/tmp/bootstrap-${n}.log" 2>/dev/null; then
+        tmp_log="$(mktemp)"
+        if talosctl -n "${network}${i}" -e "${network}${i}" read /var/log/bootstrap/bootstrap-install.log > "${tmp_log}" 2>/dev/null; then
           echo "--- ${n} ---"
-          cat "/tmp/bootstrap-${n}.log"
+          cat "${tmp_log}"
         fi
+        rm -f "${tmp_log}"
       done
       exit 1
     fi
