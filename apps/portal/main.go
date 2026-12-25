@@ -1,0 +1,446 @@
+package main
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"html/template"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"os/signal"
+	"sort"
+	"strings"
+	"syscall"
+	"time"
+)
+
+const (
+	saTokenPath = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+	saCAPath    = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+	svidPath    = "/svid/svid.0.pem"
+	apiBase     = "https://kubernetes.default.svc"
+)
+
+type httpRouteList struct {
+	Items []httpRoute `json:"items"`
+}
+
+type httpRoute struct {
+	Metadata struct {
+		Name        string            `json:"name"`
+		Namespace   string            `json:"namespace"`
+		Annotations map[string]string `json:"annotations"`
+	} `json:"metadata"`
+	Spec struct {
+		Hostnames  []string `json:"hostnames"`
+		ParentRefs []struct {
+			Name        string `json:"name"`
+			SectionName string `json:"sectionName"`
+		} `json:"parentRefs"`
+		Rules []struct {
+			BackendRefs []struct {
+				Name      string `json:"name"`
+				Namespace string `json:"namespace"`
+			} `json:"backendRefs"`
+			Matches []struct {
+				Path struct {
+					Value string `json:"value"`
+				} `json:"path"`
+			} `json:"matches"`
+		} `json:"rules"`
+	} `json:"spec"`
+}
+
+type endpointSliceList struct {
+	Items []struct {
+		Endpoints []struct {
+			Conditions struct {
+				Ready *bool `json:"ready"`
+			} `json:"conditions"`
+		} `json:"endpoints"`
+	} `json:"items"`
+}
+
+type policyReportList struct {
+	Items []struct {
+		Metadata struct {
+			Namespace string `json:"namespace"`
+		} `json:"metadata"`
+		Summary struct {
+			Pass  int `json:"pass"`
+			Fail  int `json:"fail"`
+			Warn  int `json:"warn"`
+			Error int `json:"error"`
+		} `json:"summary"`
+	} `json:"items"`
+}
+
+type policySummary struct {
+	Pass int `json:"pass"`
+	Fail int `json:"fail"`
+}
+
+type routeCard struct {
+	Title     string `json:"title"`
+	Namespace string `json:"namespace"`
+	Name      string `json:"name"`
+	URL       string `json:"url"`
+	Host      string `json:"host"`
+	Path      string `json:"path"`
+	Gateway   string `json:"gateway"`
+	Health    string `json:"health"`
+	PolPass   int    `json:"policy_pass"`
+	PolFail   int    `json:"policy_fail"`
+}
+
+type pageData struct {
+	Routes         []routeCard
+	NodeName       string
+	PodName        string
+	PodNamespace   string
+	PodIP          string
+	ServiceAccount string
+	SpiffeID       string
+	UpdatedAt      string
+	Error          string
+}
+
+type server struct {
+	client *http.Client
+}
+
+func newK8sClient() (*http.Client, error) {
+	caPEM, err := os.ReadFile(saCAPath)
+	if err != nil {
+		return nil, fmt.Errorf("read CA: %w", err)
+	}
+	pool := x509.NewCertPool()
+	if !pool.AppendCertsFromPEM(caPEM) {
+		return nil, fmt.Errorf("failed to parse CA bundle")
+	}
+	return &http.Client{
+		Timeout: 5 * time.Second,
+		Transport: &http.Transport{
+			TLSClientConfig: &tls.Config{
+				RootCAs:    pool,
+				MinVersion: tls.VersionTLS12,
+			},
+		},
+	}, nil
+}
+
+func readSpiffeID() string {
+	data, err := os.ReadFile(svidPath)
+	if err != nil {
+		return ""
+	}
+	block, _ := pem.Decode(data)
+	if block == nil {
+		return ""
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return ""
+	}
+	for _, u := range cert.URIs {
+		if u.Scheme == "spiffe" {
+			return u.String()
+		}
+	}
+	return ""
+}
+
+func (s *server) k8sGet(ctx context.Context, path string, out any) error {
+	tokenBytes, err := os.ReadFile(saTokenPath)
+	if err != nil {
+		return fmt.Errorf("read SA token: %w", err)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiBase+path, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(tokenBytes)))
+
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("kubernetes API %s returned %s", path, resp.Status)
+	}
+	return json.NewDecoder(resp.Body).Decode(out)
+}
+
+func (s *server) checkServiceHealth(ctx context.Context, ns, svc string) string {
+	if ns == "" || svc == "" {
+		return "unknown"
+	}
+	q := url.QueryEscape("kubernetes.io/service-name=" + svc)
+	var list endpointSliceList
+	if err := s.k8sGet(ctx, fmt.Sprintf("/apis/discovery.k8s.io/v1/namespaces/%s/endpointslices?labelSelector=%s", ns, q), &list); err != nil {
+		return "unknown"
+	}
+	total := 0
+	for _, es := range list.Items {
+		for _, ep := range es.Endpoints {
+			total++
+			if ep.Conditions.Ready == nil || *ep.Conditions.Ready {
+				return "ready"
+			}
+		}
+	}
+	if total == 0 {
+		return "down"
+	}
+	return "down"
+}
+
+func (s *server) policyByNamespace(ctx context.Context) map[string]policySummary {
+	res := map[string]policySummary{}
+	var list policyReportList
+	if err := s.k8sGet(ctx, "/apis/wgpolicyk8s.io/v1alpha2/policyreports", &list); err != nil {
+		return res
+	}
+	for _, pr := range list.Items {
+		ns := pr.Metadata.Namespace
+		cur := res[ns]
+		cur.Pass += pr.Summary.Pass
+		cur.Fail += pr.Summary.Fail + pr.Summary.Error
+		res[ns] = cur
+	}
+	return res
+}
+
+func (s *server) listRoutes(ctx context.Context, r *http.Request) ([]routeCard, error) {
+	var list httpRouteList
+	if err := s.k8sGet(ctx, "/apis/gateway.networking.k8s.io/v1/httproutes", &list); err != nil {
+		return nil, err
+	}
+	policies := s.policyByNamespace(ctx)
+
+	reqHost := r.Host
+	reqScheme := "http"
+	if r.Header.Get("X-Forwarded-Proto") == "https" || r.TLS != nil {
+		reqScheme = "https"
+	}
+
+	var cards []routeCard
+	for _, rt := range list.Items {
+		if strings.EqualFold(rt.Metadata.Annotations["portal.nhlabs.org/hidden"], "true") {
+			continue
+		}
+		title := rt.Metadata.Annotations["portal.nhlabs.org/title"]
+		if title == "" {
+			title = rt.Metadata.Name
+		}
+
+		path := "/"
+		svcName := ""
+		svcNS := rt.Metadata.Namespace
+		if len(rt.Spec.Rules) > 0 {
+			if len(rt.Spec.Rules[0].Matches) > 0 && rt.Spec.Rules[0].Matches[0].Path.Value != "" {
+				path = rt.Spec.Rules[0].Matches[0].Path.Value
+			}
+			if len(rt.Spec.Rules[0].BackendRefs) > 0 {
+				svcName = rt.Spec.Rules[0].BackendRefs[0].Name
+				if rt.Spec.Rules[0].BackendRefs[0].Namespace != "" {
+					svcNS = rt.Spec.Rules[0].BackendRefs[0].Namespace
+				}
+			}
+		}
+
+		health := s.checkServiceHealth(ctx, svcNS, svcName)
+		ps := policies[rt.Metadata.Namespace]
+
+		gateway := ""
+		scheme := rt.Metadata.Annotations["portal.nhlabs.org/scheme"]
+		if len(rt.Spec.ParentRefs) > 0 {
+			gateway = rt.Spec.ParentRefs[0].Name
+			if scheme == "" {
+				switch strings.ToLower(rt.Spec.ParentRefs[0].SectionName) {
+				case "https":
+					scheme = "https"
+				case "http":
+					scheme = "http"
+				}
+			}
+		}
+		if scheme == "" {
+			scheme = reqScheme
+		}
+
+		hostnames := rt.Spec.Hostnames
+		if len(hostnames) == 0 {
+			hostnames = []string{reqHost}
+		}
+		for _, h := range hostnames {
+			urlStr := fmt.Sprintf("%s://%s%s", scheme, h, path)
+			cards = append(cards, routeCard{
+				Title:     title,
+				Namespace: rt.Metadata.Namespace,
+				Name:      rt.Metadata.Name,
+				URL:       urlStr,
+				Host:      h,
+				Path:      path,
+				Gateway:   gateway,
+				Health:    health,
+				PolPass:   ps.Pass,
+				PolFail:   ps.Fail,
+			})
+		}
+	}
+
+	sort.Slice(cards, func(i, j int) bool {
+		if cards[i].Namespace != cards[j].Namespace {
+			return cards[i].Namespace < cards[j].Namespace
+		}
+		if cards[i].Title != cards[j].Title {
+			return cards[i].Title < cards[j].Title
+		}
+		return cards[i].URL < cards[j].URL
+	})
+	return cards, nil
+}
+
+var pageTmpl = template.Must(template.New("index").Parse(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cluster Portal</title>
+  <style>
+    :root { color-scheme: dark; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    * { box-sizing: border-box; }
+    body { max-width: 860px; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.5; background: #0d1117; color: #e6edf3; }
+    header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem; }
+    h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }
+    .api { font-size: 0.8rem; color: #58a6ff; text-decoration: none; }
+    .api:hover { text-decoration: underline; }
+    .sub { color: #8b949e; font-size: 0.875rem; margin: 0.35rem 0 1.75rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 0.85rem; }
+    a.card { display: block; padding: 1rem 1.1rem; background: #161b22; border: 1px solid #30363d; border-radius: 10px; text-decoration: none; color: inherit; transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease; }
+    a.card:hover { border-color: #58a6ff; background: #1c222b; transform: translateY(-1px); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .title { font-weight: 600; font-size: 1rem; color: #f0f6fc; display: flex; align-items: center; gap: 0.45rem; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .dot.ready { background: #3fb950; box-shadow: 0 0 6px rgba(63,185,80,0.6); }
+    .dot.down { background: #f85149; box-shadow: 0 0 6px rgba(248,81,73,0.6); }
+    .dot.unknown { background: #6e7681; }
+    .badges { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
+    .badge { display: inline-block; padding: 0.1rem 0.45rem; font-size: 0.72rem; border-radius: 999px; background: #21262d; color: #79c0ff; border: 1px solid #30363d; }
+    .badge.ok { color: #3fb950; border-color: rgba(63,185,80,0.4); }
+    .badge.fail { color: #f85149; border-color: rgba(248,81,73,0.4); }
+    .url { font-size: 0.78rem; color: #8b949e; margin-top: 0.5rem; word-break: break-all; }
+    .err { padding: 0.75rem 1rem; background: #2d1214; border: 1px solid #f85149; color: #ffa198; border-radius: 8px; margin-bottom: 1rem; }
+    footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid #21262d; font-size: 0.78rem; color: #8b949e; display: flex; flex-direction: column; gap: 0.25rem; }
+    code { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.82em; color: #c9d1d9; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Cluster Portal</h1>
+    <a class="api" href="/api/routes"><code>/api/routes</code></a>
+  </header>
+  <div class="sub">Live <code>HTTPRoute</code> discovery &middot; {{len .Routes}} service(s) &middot; {{.UpdatedAt}}</div>
+  {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
+  <div class="grid">
+    {{range .Routes}}
+      <a class="card" href="{{.URL}}" target="_blank" rel="noopener">
+        <div class="card-top">
+          <div class="title"><span class="dot {{.Health}}" title="Backend: {{.Health}}"></span>{{.Title}}</div>
+        </div>
+        <div class="badges">
+          <span class="badge">{{.Namespace}}/{{.Name}}</span>
+          {{if gt .PolFail 0}}<span class="badge fail">{{.PolFail}} fail</span>{{else if gt .PolPass 0}}<span class="badge ok">{{.PolPass}} pass</span>{{end}}
+        </div>
+        <div class="url">{{.URL}}</div>
+      </a>
+    {{else}}
+      <p style="color:#8b949e;">No HTTPRoutes discovered yet.</p>
+    {{end}}
+  </div>
+  <footer>
+    <div>
+      node <code>{{.NodeName}}</code> &middot;
+      pod <code>{{.PodNamespace}}/{{.PodName}}</code> (<code>{{.PodIP}}</code>) &middot;
+      sa <code>{{.ServiceAccount}}</code>
+    </div>
+    {{if .SpiffeID}}<div>spiffe <code>{{.SpiffeID}}</code></div>{{end}}
+  </footer>
+</body>
+</html>
+`))
+
+func main() {
+	client, err := newK8sClient()
+	if err != nil {
+		log.Fatalf("init kubernetes client: %v", err)
+	}
+	s := &server{client: client}
+	spiffeID := readSpiffeID()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+	mux.HandleFunc("/api/routes", func(w http.ResponseWriter, r *http.Request) {
+		routes, err := s.listRoutes(r.Context(), r)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusBadGateway)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(routes)
+	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		data := pageData{
+			NodeName:       os.Getenv("NODE_NAME"),
+			PodName:        os.Getenv("POD_NAME"),
+			PodNamespace:   os.Getenv("POD_NAMESPACE"),
+			PodIP:          os.Getenv("POD_IP"),
+			ServiceAccount: os.Getenv("POD_SERVICE_ACCOUNT"),
+			SpiffeID:       spiffeID,
+			UpdatedAt:      time.Now().UTC().Format("15:04:05 UTC"),
+		}
+		routes, err := s.listRoutes(r.Context(), r)
+		if err != nil {
+			data.Error = err.Error()
+			w.WriteHeader(http.StatusBadGateway)
+		} else {
+			data.Routes = routes
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_ = pageTmpl.Execute(w, data)
+	})
+
+	addr := ":8080"
+	if v := os.Getenv("LISTEN_ADDR"); v != "" {
+		addr = v
+	}
+	httpSrv := &http.Server{
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	go func() {
+		log.Printf("portal listening on %s (spiffe=%q)", addr, spiffeID)
+		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("listen: %v", err)
+		}
+	}()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
+	<-stop
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = httpSrv.Shutdown(ctx)
+}
