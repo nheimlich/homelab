@@ -105,6 +105,49 @@ data:
           enabled: true
         start_at: end
         storage: file_storage
+      file_log/audit:
+        include:
+        - /hostfs/var/log/audit/kube/kube-apiserver.log
+        include_file_path: true
+        operators:
+        - id: audit_json
+          on_error: drop
+          type: json_parser
+        - expr: attributes.requestURI matches "^/(readyz|livez|healthz|metrics)(\\?|$)"
+            or (attributes.objectRef?.resource == "leases" and (attributes.responseStatus?.code
+            ?? 0) < 400) or (attributes.verb in ["get", "list", "watch"] and (attributes.responseStatus?.code
+            ?? 0) < 400 and not (attributes.objectRef?.subresource in ["exec", "attach",
+            "portforward"]))
+          type: filter
+        - field: attributes.log_source
+          type: add
+          value: kube-apiserver-audit
+        start_at: end
+        storage: file_storage
+      file_log/talos:
+        include:
+        - /hostfs/var/log/kernel.log
+        - /hostfs/var/log/machined.log
+        - /hostfs/var/log/kubelet.log
+        - /hostfs/var/log/containerd.log
+        - /hostfs/var/log/etcd.log
+        - /hostfs/var/log/apid.log
+        - /hostfs/var/log/auditd.log
+        - /hostfs/var/log/trustd.log
+        - /hostfs/var/log/controller-runtime.log
+        include_file_name: true
+        include_file_path: true
+        operators:
+        - expr: body contains "OK [/machine.MachineService/SystemStat]" or body contains
+            "OK [/machine.MachineService/Processes]" or body contains "OK [/machine.MachineService/ServiceList]"
+            or body contains "OK [/machine.MachineService/Memory]" or body contains "OK
+            [/machine.MachineService/CPUInfo]"
+          type: filter
+        - field: attributes.log_source
+          type: add
+          value: talos
+        start_at: end
+        storage: file_storage
       host_metrics:
         collection_interval: 10s
         root_path: /hostfs
@@ -318,6 +361,26 @@ data:
               - __address__
               target_label: __address__
             scrape_interval: 30s
+          - job_name: obi
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: opentelemetry;ebpf-instrument
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:9090
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
     service:
       extensions:
       - health_check
@@ -329,10 +392,13 @@ data:
           processors:
           - k8s_attributes
           - memory_limiter
+          - resource/node
           - filter/victorialogs_errors
           - batch
           receivers:
           - file_log
+          - file_log/audit
+          - file_log/talos
         metrics:
           exporters:
           - otlp_http/victoriametrics
