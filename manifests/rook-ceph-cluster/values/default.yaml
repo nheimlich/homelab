@@ -1,4 +1,8 @@
 operatorNamespace: rook-ceph
+cephClusterSpec:
+  cephConfig:
+    client.rgw.rgw.store.a:
+      rgw_sigv4_insecure: "true"
 cephBlockPools:
   - name: ceph-blockpool
     spec:

@@ -10,6 +10,9 @@ spec:
   cephVersion:
     image: "quay.io/ceph/ceph:v20.2.4"
     allowUnsupported: false
+  cephConfig:
+    client.rgw.rgw.store.a:
+      rgw_sigv4_insecure: "true"
   cleanupPolicy:
     allowUninstallWithVolumes: false
     confirmation: ""
