@@ -24,7 +24,6 @@
           - argocd
           - external-dns
           - external-secrets
-          - pipelines-as-code
           - tekton-pipelines
           - tekton-pipelines-resolvers
           - velero

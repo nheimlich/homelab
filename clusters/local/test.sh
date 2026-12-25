@@ -2,7 +2,7 @@
 set -euo pipefail
 
 CTX="${CTX:-cluster-dev}"
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 k() { kubectl --context "${CTX}" "$@"; }
 
 failures=0

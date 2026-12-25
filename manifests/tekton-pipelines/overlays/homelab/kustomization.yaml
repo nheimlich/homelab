@@ -4,4 +4,5 @@ resources:
   - ../../components/v1.19.0
   - resources
 patches:
+  - path: patches/namespace-psa.yaml
   - path: patches/resources.yaml

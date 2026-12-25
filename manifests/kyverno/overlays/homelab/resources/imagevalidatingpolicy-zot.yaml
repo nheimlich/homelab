@@ -1,0 +1,31 @@
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-zot-images
+spec:
+  validationActions:
+    - Deny
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods"]
+  matchImageReferences:
+    - glob: "zot.nhlabs.org/*"
+  attestors:
+    - name: homelabCosign
+      cosign:
+        key:
+          data: |
+            -----BEGIN PUBLIC KEY-----
+            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEIgXj1C6DCaVgyLNoR81WFU0L/TkP
+            dedQyGPV649Lp9SGgwfX3S9z9xAcETwF9BtrA8FAMLz/8ut3OoekU/jiXQ==
+            -----END PUBLIC KEY-----
+        ctlog:
+          insecureIgnoreTlog: true
+          insecureIgnoreSCT: true
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.homelabCosign])).all(e, e > 0)
+      message: "Images from zot.nhlabs.org must be signed with the homelab cosign key."

@@ -1,0 +1,230 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: portal-builder
+  namespace: tekton-pipelines
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: portal-build-sign
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: repo_url
+      type: string
+      default: https://github.com/nheimlich/homelab.git
+    - name: revision
+      type: string
+      default: main
+    - name: image
+      type: string
+      default: zot.nhlabs.org/portal
+    - name: tag
+      type: string
+      default: v0.1.0
+  results:
+    - name: image_digest
+      description: Pushed OCI image digest
+  workspaces:
+    - name: source
+  volumes:
+    - name: cosign-key
+      secret:
+        secretName: cosign-signing-key
+        items:
+          - key: cosign.key
+            path: cosign.key
+  steps:
+    - name: clone
+      image: docker.io/alpine/git:2.49.1
+      script: |
+        #!/bin/sh
+        set -eu
+        rm -rf "$(workspaces.source.path)/repo"
+        mkdir -p "$(workspaces.source.path)/repo"
+        cd "$(workspaces.source.path)/repo"
+        git init -q
+        git remote add origin "$(params.repo_url)"
+        git fetch --depth 1 origin "$(params.revision)"
+        git checkout --detach -q FETCH_HEAD
+    - name: build-push
+      image: docker.io/moby/buildkit:v0.35.2
+      securityContext:
+        privileged: true
+      workingDir: $(workspaces.source.path)/repo/apps/portal
+      command: ["buildctl-daemonless.sh"]
+      args:
+        - build
+        - --frontend=dockerfile.v0
+        - --local=context=$(workspaces.source.path)/repo/apps/portal
+        - --local=dockerfile=$(workspaces.source.path)/repo/apps/portal
+        - --opt=filename=Containerfile
+        - --opt=build-arg:TARGETARCH=amd64
+        - --output=type=image,name=$(params.image):$(params.tag),push=true
+        - --metadata-file=$(workspaces.source.path)/metadata.json
+    - name: write-digest
+      image: docker.io/library/busybox:1.37.0
+      script: |
+        #!/bin/sh
+        set -eu
+        digest="$(sed -n 's/.*"containerimage.digest"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$(workspaces.source.path)/metadata.json")"
+        [ -n "${digest}" ] || { echo "missing digest in metadata.json" >&2; exit 1; }
+        printf '%s' "${digest}" > "$(results.image_digest.path)"
+    - name: sign
+      image: ghcr.io/sigstore/cosign/cosign:v3.1.7
+      env:
+        - name: COSIGN_PASSWORD
+          value: ""
+      volumeMounts:
+        - name: cosign-key
+          mountPath: /cosign
+          readOnly: true
+      args:
+        - sign
+        - --yes
+        - --key=/cosign/cosign.key
+        - --use-signing-config=false
+        - --new-bundle-format=false
+        - --tlog-upload=false
+        - $(params.image):$(params.tag)
+---
+apiVersion: tekton.dev/v1
+kind: Pipeline
+metadata:
+  name: portal-build
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: revision
+      type: string
+      default: main
+    - name: tag
+      type: string
+      default: v0.1.0
+  results:
+    - name: image_digest
+      value: $(tasks.build-sign.results.image_digest)
+  workspaces:
+    - name: source
+  tasks:
+    - name: build-sign
+      taskRef:
+        name: portal-build-sign
+      params:
+        - name: revision
+          value: $(params.revision)
+        - name: tag
+          value: $(params.tag)
+      workspaces:
+        - name: source
+          workspace: source
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: portal-poller
+  namespace: tekton-pipelines
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: portal-poller
+  namespace: tekton-pipelines
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["portal-build-state"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["tekton.dev"]
+    resources: ["pipelineruns"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: portal-poller
+  namespace: tekton-pipelines
+subjects:
+  - kind: ServiceAccount
+    name: portal-poller
+    namespace: tekton-pipelines
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: portal-poller
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portal-build-state
+  namespace: tekton-pipelines
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: portal-poller
+  namespace: tekton-pipelines
+spec:
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: portal-poller
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: poll
+              image: docker.io/alpine/curl:8.24.0
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 16Mi
+                limits:
+                  cpu: 50m
+                  memory: 64Mi
+              env:
+                - name: K8S_API
+                  value: https://kubernetes.default.svc
+              command:
+                - /bin/sh
+                - -c
+                - |
+                  set -eu
+                  TOKEN="$(cat /var/run/secrets/kubernetes.io/serviceaccount/token)"
+                  CA=/var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+                  NS=tekton-pipelines
+                  LATEST="$(curl -sf -H "Accept: application/vnd.github+json" "https://api.github.com/repos/nheimlich/homelab/commits?path=apps/portal&sha=main&per_page=1" | sed -n 's/.*"sha"[[:space:]]*:[[:space:]]*"\([0-9a-f]\{40\}\)".*/\1/p' | head -n1)"
+                  [ -n "${LATEST}" ] || { echo "could not resolve latest apps/portal commit"; exit 0; }
+                  LAST="$(curl -sf --cacert "${CA}" -H "Authorization: Bearer ${TOKEN}" "${K8S_API}/api/v1/namespaces/${NS}/configmaps/portal-build-state" | sed -n 's/.*"sha"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
+                  if [ "${LATEST}" = "${LAST}" ]; then
+                    echo "no changes to apps/portal (${LATEST})"
+                    exit 0
+                  fi
+                  SHORT="$(printf '%s' "${LATEST}" | cut -c1-7)"
+                  echo "new apps/portal commit: ${SHORT} (was ${LAST:-none})"
+                  curl -sf --cacert "${CA}" -X POST \
+                    -H "Authorization: Bearer ${TOKEN}" \
+                    -H "Content-Type: application/json" \
+                    "${K8S_API}/apis/tekton.dev/v1/namespaces/${NS}/pipelineruns" \
+                    -d "{\"apiVersion\":\"tekton.dev/v1\",\"kind\":\"PipelineRun\",\"metadata\":{\"generateName\":\"portal-build-${SHORT}-\"},\"spec\":{\"pipelineRef\":{\"name\":\"portal-build\"},\"taskRunTemplate\":{\"serviceAccountName\":\"portal-builder\"},\"params\":[{\"name\":\"revision\",\"value\":\"${LATEST}\"},{\"name\":\"tag\",\"value\":\"${SHORT}\"}],\"workspaces\":[{\"name\":\"source\",\"emptyDir\":{}}]}}" >/dev/null
+                  curl -sf --cacert "${CA}" -X PATCH \
+                    -H "Authorization: Bearer ${TOKEN}" \
+                    -H "Content-Type: application/merge-patch+json" \
+                    "${K8S_API}/api/v1/namespaces/${NS}/configmaps/portal-build-state" \
+                    -d "{\"data\":{\"sha\":\"${LATEST}\"}}" >/dev/null
+                  echo "triggered portal-build for ${SHORT}"

@@ -7,10 +7,13 @@ scripts/
   ├── gen-oidc-jwk           # Wrapper for OIDC JWKS generation from Talos secrets
   ├── gen-cluster-scoped.sh  # Regenerate clusters/cluster-scoped.yaml from live API
   ├── helm-val.sh            # Inspect upstream Helm values (optional fzf picker)
-  ├── local-up.sh            # Bootstrap local macOS apple/container dev cluster
-  ├── local-test.sh          # Validate policies, Perses YAML, and Kustomize overlays
   ├── sync-patch.sh          # Enable/disable ArgoCD automated sync for an app
   └── tool/                  # Go manifest generator & OIDC JWK utility
+
+clusters/local/
+  ├── build-portal.sh        # Build apps/portal locally and load into cluster-dev
+  ├── up.sh                  # Bootstrap local macOS apple/container dev cluster
+  └── test.sh                # Validate policies, Perses YAML, and Kustomize overlays
 
 clusters/homelab/provision/
   ├── config.sh              # Cluster configuration variables (single source of truth)

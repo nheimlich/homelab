@@ -3,7 +3,7 @@ set -euo pipefail
 
 CLUSTER="${CLUSTER:-cluster-dev}"
 CTX="${CTX:-cluster-dev}"
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 EG_VERSION="${EG_VERSION:-v1.10.1}"
 
 k() { kubectl --context "${CTX}" "$@"; }
@@ -197,17 +197,10 @@ kustomize build "${REPO_ROOT}/manifests/spire/overlays/homelab" \
 k -n spire-system rollout status sts/spire-server --timeout=180s
 k -n spire-system rollout status ds/spire-agent --timeout=180s
 k -n spire-system rollout status ds/spire-spiffe-csi-driver --timeout=180s
-if [[ -x "${REPO_ROOT}/apps/spire-mtls/build-and-load.sh" ]]; then
-  CLUSTER="${CLUSTER}" CTX="${CTX}" "${REPO_ROOT}/apps/spire-mtls/build-and-load.sh"
-fi
 
 echo "=== [9/9] default-backend + dark-mode Portal + HTTPRoutes ==="
-k apply --server-side -f "${REPO_ROOT}/manifests/default-backend/resources/namespace.yaml"
-for f in service-account.yaml configuration.yaml deployment.yaml service.yaml; do
-  k apply --server-side -n default-backend -f "${REPO_ROOT}/manifests/default-backend/resources/${f}"
-done
 k label ns perses victoria-metrics victoria-logs default-backend shared-gateway-access=true --overwrite
-CLUSTER="${CLUSTER}" CTX="${CTX}" "${REPO_ROOT}/apps/portal/build-and-load.sh"
-k apply --server-side -f "${REPO_ROOT}/apps/portal/routes-local.yaml"
+k apply --server-side -k "${REPO_ROOT}/manifests/default-backend/overlays/local"
+CLUSTER="${CLUSTER}" CTX="${CTX}" "${REPO_ROOT}/clusters/local/build-portal.sh"
 
 echo "Local cluster '${CLUSTER}' is ready! Portal: http://192.168.64.2/ (or http://dev.nhlabs.org/)"
