@@ -131,6 +131,31 @@ configuration:
     omitStages:
         - RequestReceived
     rules:
+        - level: None
+          nonResourceURLs:
+              - /healthz*
+              - /livez*
+              - /readyz*
+              - /metrics
+        - level: None
+          resources:
+              - group: coordination.k8s.io
+                resources: ["leases"]
+        - level: None
+          verbs: ["get", "list", "watch"]
+          resources:
+              - group: ""
+                resources: ["events", "configmaps", "endpoints", "pods/log"]
+              - group: events.k8s.io
+                resources: ["events"]
+              - group: discovery.k8s.io
+                resources: ["endpointslices"]
+        - level: Metadata
+          resources:
+              - group: ""
+                resources: ["secrets", "pods/exec", "pods/attach", "pods/portforward"]
+        - level: None
+          verbs: ["get", "list", "watch"]
         - level: Metadata
 ---
 apiVersion: v1alpha1

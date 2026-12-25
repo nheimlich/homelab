@@ -127,6 +127,14 @@ apps:
     namespace: opentelemetry
     create_namespace: true
 
+  opentelemetry-ebpf-instrumentation:
+    type: helm
+    repo_name: opentelemetry
+    repo_url: "https://open-telemetry.github.io/opentelemetry-helm-charts"
+    chart: opentelemetry-ebpf-instrumentation
+    namespace: opentelemetry
+    create_namespace: false
+
   external-secrets:
     type: helm
     repo_name: external-secrets
