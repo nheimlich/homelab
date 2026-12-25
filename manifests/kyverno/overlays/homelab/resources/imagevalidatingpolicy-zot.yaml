@@ -9,7 +9,7 @@ spec:
     resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]
-        operations: ["CREATE", "UPDATE"]
+        operations: ["CREATE"]
         resources: ["pods"]
   matchImageReferences:
     - glob: "zot.nhlabs.org/*"
