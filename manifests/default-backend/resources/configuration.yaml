@@ -10,7 +10,7 @@ data:
       <title>NGINX Node and Pod Information</title>
     </head>
     <body>
-      <h1>NGINX DaemonSet</h1>
+      <h1>default-backend</h1>
       <p>Node Information:</p>
       <ul>
         <li>Node Hostname: <strong>$NODE_NAME</strong></li>

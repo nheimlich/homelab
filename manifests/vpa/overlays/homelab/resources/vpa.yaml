@@ -157,13 +157,13 @@ spec:
 apiVersion: autoscaling.k8s.io/v1
 kind: VerticalPodAutoscaler
 metadata:
-  name: nginx-daemonset
+  name: nginx
   namespace: default-backend
 spec:
   targetRef:
     apiVersion: apps/v1
-    kind: DaemonSet
-    name: nginx-daemonset
+    kind: Deployment
+    name: nginx
   updatePolicy:
     updateMode: "Off"
 ---
