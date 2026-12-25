@@ -16,10 +16,10 @@ spec:
     priorityClassName: system-cluster-critical
     resources:
       limits:
-        memory: 2Gi
-      requests:
-        cpu: 1000m
         memory: 1Gi
+      requests:
+        cpu: 250m
+        memory: 256Mi
   metadataPool:
     failureDomain: host
     replicated:

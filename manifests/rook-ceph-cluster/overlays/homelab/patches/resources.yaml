@@ -43,17 +43,3 @@ spec:
         memory: 32Mi
       limits:
         memory: 256Mi
----
-apiVersion: ceph.rook.io/v1
-kind: CephObjectStore
-metadata:
-  name: rgw-store
-  namespace: rook-ceph
-spec:
-  gateway:
-    resources:
-      requests:
-        cpu: 250m
-        memory: 256Mi
-      limits:
-        memory: 1Gi

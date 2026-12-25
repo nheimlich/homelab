@@ -45,10 +45,10 @@ cephObjectStores:
         port: 80
         resources:
           limits:
-            memory: "2Gi"
-          requests:
-            cpu: "1000m"
             memory: "1Gi"
+          requests:
+            cpu: "250m"
+            memory: "256Mi"
         instances: 1
         priorityClassName: system-cluster-critical
     storageClass:
