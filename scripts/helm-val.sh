@@ -2,17 +2,20 @@
 set -euo pipefail
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
-YAML_FILE="$REPO_ROOT/clusters/default_app_config.yaml"
+YAML_FILE="${REPO_ROOT}/clusters/default_app_config.yaml"
+APP="${1:-}"
 
-if [[ -z "$1" ]]; then
-  APP=$(yq eval '.apps | to_entries | .[] | select(.value.type == "helm") | .value.chart' "$YAML_FILE" | fzf --prompt="Select App: " )
+if [[ -z "${APP}" ]]; then
+  APP="$(yq -r '.apps | to_entries | .[] | select(.value.type == "helm") | .key' "${YAML_FILE}" | fzf --prompt="Select App: ")"
 fi
 
-REPO_URL=$(yq ".apps.${APP}.repo_url" "$YAML_FILE")
-CHART=$(yq ".apps.${APP}.chart" "$YAML_FILE")
+[[ -n "${APP}" ]] || exit 1
+REPO_URL="$(yq -r ".apps[\"${APP}\"].repo_url // \"\"" "${YAML_FILE}")"
+CHART="$(yq -r ".apps[\"${APP}\"].chart // \"\"" "${YAML_FILE}")"
+[[ -n "${REPO_URL}" && -n "${CHART}" ]] || { echo "unknown helm app: ${APP}" >&2; exit 1; }
 
-if [[ "$REPO_URL" == oci://* ]]; then
-    helm show values "${REPO_URL}"
+if [[ "${REPO_URL}" == oci://* ]]; then
+  helm show values "${REPO_URL}"
 else
-    helm show values "$CHART" --repo "$REPO_URL"
+  helm show values "${CHART}" --repo "${REPO_URL}"
 fi

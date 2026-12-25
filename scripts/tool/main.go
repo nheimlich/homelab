@@ -23,6 +23,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/Masterminds/semver/v3"
 	"gopkg.in/yaml.v3"
@@ -74,6 +75,7 @@ var (
 	listFlag     bool
 	oidcJWKFlag  bool
 	keepVersions int
+	httpClient   = &http.Client{Timeout: 60 * time.Second}
 )
 
 func main() {
@@ -313,7 +315,9 @@ func diffApp(appName string) {
 			vers = append(vers, e.Name())
 		}
 	}
-	sort.Strings(vers)
+	sort.Slice(vers, func(i, j int) bool {
+		return compareVersions(vers[i], vers[j]) < 0
+	})
 	if len(vers) < 2 {
 		return
 	}
@@ -455,15 +459,6 @@ func generateApp(appName, version, envName string, app AppDef) {
 		}
 	}
 
-	os.RemoveAll(outDir)
-	os.MkdirAll(outDir, 0755)
-
-	if app.Namespace != "" && app.CreateNamespace {
-		nsFile := filepath.Join(outDir, "01-namespace.yaml")
-		content := fmt.Sprintf("apiVersion: v1\nkind: Namespace\nmetadata:\n  name: %s\n  labels:\n    shared-gateway-access: \"true\"\n", app.Namespace)
-		os.WriteFile(nsFile, []byte(content), 0644)
-	}
-
 	var rawYAML string
 	var err error
 
@@ -477,6 +472,24 @@ func generateApp(appName, version, envName string, app AppDef) {
 		rawYAML, err = renderHelm(appName, version, envName, app)
 		if err != nil {
 			log.Printf("[ERR] helm %s: %v", appName, err)
+			return
+		}
+	}
+
+	if err := os.RemoveAll(outDir); err != nil {
+		log.Printf("[ERR] clean %s: %v", outDir, err)
+		return
+	}
+	if err := os.MkdirAll(outDir, 0755); err != nil {
+		log.Printf("[ERR] mkdir %s: %v", outDir, err)
+		return
+	}
+
+	if app.Namespace != "" && app.CreateNamespace {
+		nsFile := filepath.Join(outDir, "01-namespace.yaml")
+		content := fmt.Sprintf("apiVersion: v1\nkind: Namespace\nmetadata:\n  name: %s\n  labels:\n    shared-gateway-access: \"true\"\n", app.Namespace)
+		if err := os.WriteFile(nsFile, []byte(content), 0644); err != nil {
+			log.Printf("[ERR] write %s: %v", nsFile, err)
 			return
 		}
 	}
@@ -527,34 +540,25 @@ func cleanupOldVersions(appName, currentVersion, envName string) {
 }
 
 func compareVersions(a, b string) int {
-	av := strings.TrimLeft(a, "v")
-	bv := strings.TrimLeft(b, "v")
-	if av == bv {
-		return strings.Compare(a, b)
+	av, errA := semver.NewVersion(strings.TrimLeft(a, "v"))
+	bv, errB := semver.NewVersion(strings.TrimLeft(b, "v"))
+	if errA == nil && errB == nil {
+		return av.Compare(bv)
 	}
-	cmd := exec.Command("sort", "-V")
-	stdin, _ := cmd.StdinPipe()
-	stdin.Write([]byte(av + "\n" + bv + "\n"))
-	stdin.Close()
-	out, _ := cmd.Output()
-	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
-	if len(lines) == 2 {
-		if lines[0] == av && lines[1] == bv {
-			return -1
-		}
-		return 1
-	}
-	return strings.Compare(av, bv)
+	return strings.Compare(strings.TrimLeft(a, "v"), strings.TrimLeft(b, "v"))
 }
 
 func fetchURL(urlTemplate, version string) (string, error) {
 	url := strings.ReplaceAll(urlTemplate, "${VERSION}", version)
-	resp, err := http.Get(url)
+	resp, err := httpClient.Get(url)
 	if err != nil {
 		return "", err
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("GET %s: unexpected status %s", url, resp.Status)
+	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return "", err
@@ -779,7 +783,7 @@ func isHelmHook(doc string) bool {
 	}
 	for _, line := range strings.Split(doc, "\n") {
 		trimmed := strings.TrimSpace(line)
-		if strings.Contains(trimmed, "helm.sh/hook") {
+		if strings.HasPrefix(trimmed, "helm.sh/hook:") || strings.HasPrefix(trimmed, `"helm.sh/hook":`) || strings.HasPrefix(trimmed, `'helm.sh/hook':`) {
 			return true
 		}
 	}
@@ -1002,23 +1006,23 @@ func processAndSlice(raw string, outDir string) {
 
 	var currentDoc []string
 	var kind string
+	buckets := map[string]*bytes.Buffer{}
 
 	flushDoc := func() {
 		cleaned := cleanDocBlanks(currentDoc)
 		content := strings.TrimSpace(strings.Join(cleaned, "\n"))
-		if content == "" || kind == "" || strings.ToLower(kind) == "namespace" {
-			currentDoc, kind = nil, ""
-			return
-		}
-		if isHelmHook(content) {
+		if content == "" || kind == "" || strings.ToLower(kind) == "namespace" || isHelmHook(content) {
 			currentDoc, kind = nil, ""
 			return
 		}
 		content = stripNamespace(content, kind)
-		fpath := filepath.Join(outDir, strings.ToLower(kind)+".yaml")
-		f, _ := os.OpenFile(fpath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-		f.WriteString("---\n" + content + "\n")
-		f.Close()
+		fname := strings.ToLower(kind) + ".yaml"
+		b := buckets[fname]
+		if b == nil {
+			b = &bytes.Buffer{}
+			buckets[fname] = b
+		}
+		b.WriteString("---\n" + content + "\n")
 		currentDoc, kind = nil, ""
 	}
 
@@ -1031,7 +1035,6 @@ func processAndSlice(raw string, outDir string) {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "# Source:") ||
 			strings.HasPrefix(trimmed, "# imagePullSecrets") ||
-			strings.HasPrefix(trimmed, "#   ") ||
 			strings.Contains(trimmed, "helm.sh/chart:") ||
 			strings.Contains(trimmed, "app.kubernetes.io/managed-by:") ||
 			strings.Contains(trimmed, "heritage: Tiller") ||
@@ -1047,6 +1050,13 @@ func processAndSlice(raw string, outDir string) {
 		currentDoc = append(currentDoc, strings.TrimRight(line, " \t"))
 	}
 	flushDoc()
+
+	for fname, b := range buckets {
+		fpath := filepath.Join(outDir, fname)
+		if err := os.WriteFile(fpath, b.Bytes(), 0644); err != nil {
+			log.Printf("[ERR] write %s: %v", fpath, err)
+		}
+	}
 }
 
 func generateKustomization(dir, namespace string, setNS bool) {
@@ -1488,14 +1498,17 @@ func createAppSkeleton(appName, envName string, app AppDef) {
 
 func fetchLatestVersion(app AppDef) string {
 	if app.GitHubRepo != "" {
-		resp, err := http.Get(fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", app.GitHubRepo))
+		resp, err := httpClient.Get(fmt.Sprintf("https://api.github.com/repos/%s/releases/latest", app.GitHubRepo))
 		if err == nil {
 			defer resp.Body.Close()
-			var result struct {
-				TagName string `json:"tag_name"`
+			if resp.StatusCode == http.StatusOK {
+				var result struct {
+					TagName string `json:"tag_name"`
+				}
+				if err := json.NewDecoder(resp.Body).Decode(&result); err == nil {
+					return result.TagName
+				}
 			}
-			json.NewDecoder(resp.Body).Decode(&result)
-			return result.TagName
 		}
 	}
 	if app.Type == "helm" {

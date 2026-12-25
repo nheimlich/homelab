@@ -1,37 +1,25 @@
 #!/usr/bin/env bash
-set -eo pipefail
+set -euo pipefail
 
-ACTION=$1
-APP_NAME=$2
+ACTION="${1:-}"
+APP_NAME="${2:-}"
 NAMESPACE="argocd"
 
 usage() {
-  printf "Usage: %s <enable|disable> <app-name>\n" "$0"
-  printf "Options:\n"
-  printf "  -h, --help  Show this help message\n"
+  printf "Usage: %s <enable|disable> <app-name>\n" "$0" >&2
+  exit 1
 }
 
-if [[ "${ACTION}" == "enable" ]]; then
-  echo "Enabling sync policy for ${APP_NAME}..."
-  kubectl patch application "${APP_NAME}" -n "${NAMESPACE}" --type=merge -p '{
-      "spec": {
-        "syncPolicy": {
-          "automated": {
-            "prune": true,
-            "selfHeal": true,
-            "allowEmpty": true
-          }
-        }
-      }
-    }'
-elif [[ "${ACTION}" == "disable" ]]; then
-  echo "Disabling sync policy for ${APP_NAME}..."
-  kubectl patch application "${APP_NAME}" -n "${NAMESPACE}" --type=json -p '[{
-      "op": "remove",
-      "path": "/spec/syncPolicy/automated"
-    }]'
-else
-  echo "Invalid action: ${ACTION}"
-  usage
-  exit 1
-fi
+[[ -n "${ACTION}" && -n "${APP_NAME}" ]] || usage
+
+case "${ACTION}" in
+  enable)
+    kubectl patch application "${APP_NAME}" -n "${NAMESPACE}" --type=merge -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'
+    ;;
+  disable)
+    kubectl patch application "${APP_NAME}" -n "${NAMESPACE}" --type=json -p '[{"op":"remove","path":"/spec/syncPolicy/automated"}]'
+    ;;
+  *)
+    usage
+    ;;
+esac

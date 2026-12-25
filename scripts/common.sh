@@ -1,49 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
 check() {
-  printf "Checking for required tools...\n"
-  declare -a tools=("talosctl" "gcloud" "jq" "nmap" "kubectl")
-  for command in "${tools[@]}"; do
-    if ! command -v "${command}" > /dev/null 2>&1; then
-      echo "${command} is missing"
-      exit 1
+  local tools=(talosctl gcloud jq nmap kubectl openssl nc yq kustomize pre-commit)
+  local missing=0
+  for cmd in "${tools[@]}"; do
+    if ! command -v "${cmd}" >/dev/null 2>&1; then
+      printf '%s is missing\n' "${cmd}" >&2
+      missing=1
     fi
   done
-  echo "All required tools are available."
-  unset tools
-  printf "\n"
+  [[ "${missing}" -eq 0 ]] || exit 1
+  printf 'All required tools are available.\n'
 }
 
 clean() {
-  printf "Cleaning up Environment...\n"
-  declare -a files=("./controlplane.yaml" "./secrets.yaml" "./dhcp_data.sh")
-  declare -a dirs=("./configs")
-  for file in "${files[@]}"; do
-    if [[ -f ${file} ]]; then
-      echo "Removing ${file}"
-      rm -f "${file}"
+  local p
+  for p in controlplane.yaml secrets.yaml dhcp_data.sh configs; do
+    if [[ -e "${REPO_ROOT}/${p}" ]]; then
+      printf 'Removing %s\n' "${p}"
+      rm -rf "${REPO_ROOT:?}/${p}"
     fi
   done
-  for dir in "${dirs[@]}"; do
-    if [[ -d ${dir} ]]; then
-      echo "Removing ${dir}"
-      rm -rf "${dir}"
-    fi
-  done
-  unset files dirs
-  printf "\n"
 }
 
-case "$1" in
-  clean)
-    clean
-    ;;
-  check)
-    check
-    ;;
-  *)
-    echo "Usage: $0 {clean|check}"
-    exit 1
-    ;;
+case "${1:-}" in
+  clean) clean ;;
+  check) check ;;
+  *) printf 'Usage: %s {clean|check}\n' "$0" >&2; exit 1 ;;
 esac

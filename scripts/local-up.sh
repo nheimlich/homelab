@@ -7,29 +7,35 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EG_VERSION="${EG_VERSION:-v1.10.1}"
 
 k() { kubectl --context "${CTX}" "$@"; }
+app_ver() {
+  local v
+  v="$(yq -r ".versions[\"$1\"] // \"\"" "${REPO_ROOT}/clusters/homelab/app_config.yaml")"
+  [[ -n "${v}" ]] || { echo "missing version for $1" >&2; exit 1; }
+  printf '%s' "${v}"
+}
 
 echo "=== [1/9] Ensure local apple/container cluster '${CLUSTER}' is running ==="
 if ! container system status >/dev/null 2>&1; then
   container system start
 fi
-if ! container cluster list | awk 'NR>1 {print $1}' | grep -qx "${CLUSTER}"; then
+if ! grep -qx "${CLUSTER}" < <(container cluster list | awk 'NR>1 {print $1}'); then
   container cluster create --name "${CLUSTER}" --workers 0
 fi
 
 echo "=== [2/9] Tier 1: local-path + metrics-server ==="
 k apply --server-side -f "https://raw.githubusercontent.com/rancher/local-path-provisioner/v0.0.39/deploy/local-path-storage.yaml"
 k patch storageclass local-path -p '{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}' >/dev/null
-k apply --server-side -k "${REPO_ROOT}/manifests/metrics-server/components/v0.9.2"
-if ! k -n kube-system get deploy metrics-server -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q kubelet-insecure-tls; then
+k apply --server-side -k "${REPO_ROOT}/manifests/metrics-server/components/$(app_ver metrics-server)"
+if ! grep -q kubelet-insecure-tls <<< "$(k -n kube-system get deploy metrics-server -o jsonpath='{.spec.template.spec.containers[0].args}')"; then
   k -n kube-system patch deployment metrics-server --type=json -p='[{"op":"add","path":"/spec/template/spec/containers/0/args/-","value":"--kubelet-insecure-tls"}]'
 fi
 
 echo "=== [3/9] Tier 2: Gateway API CRDs + Kyverno (CEL Deny) + cert-manager ==="
-k apply --server-side --force-conflicts -f "${REPO_ROOT}/manifests/shared-gateway/components/v1.7.1/customresourcedefinition.yaml"
-k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/kyverno/components/3.10.0"
+k apply --server-side --force-conflicts -f "${REPO_ROOT}/manifests/shared-gateway/components/$(app_ver shared-gateway)/customresourcedefinition.yaml"
+k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/kyverno/components/$(app_ver kyverno)"
 k -n kyverno rollout status deploy/kyverno-admission-controller --timeout=180s
 k apply --server-side -f "${REPO_ROOT}/manifests/kyverno/overlays/homelab/resources/validatingpolicy-baseline.yaml"
-k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/cert-manager/components/1.22.0"
+k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/cert-manager/components/$(app_ver cert-manager)"
 k -n cert-manager rollout status deploy/cert-manager-webhook --timeout=180s
 
 echo "=== [4/9] Envoy Gateway (${EG_VERSION}) on hostPort 80 ==="
@@ -113,15 +119,15 @@ echo "=== [5/9] Observability: VM + vmalert + Alertmanager + VL + KSM + OTel ===
 kustomize build "${REPO_ROOT}/manifests/victoria-metrics/overlays/homelab" \
   | sed 's/storageClassName: ceph-block/storageClassName: local-path/g; s/storage: 30Gi/storage: 2Gi/g' \
   | k apply --server-side --force-conflicts -f -
-kustomize build "${REPO_ROOT}/manifests/victoria-logs/components/0.13.15" \
+kustomize build "${REPO_ROOT}/manifests/victoria-logs/components/$(app_ver victoria-logs)" \
   | sed 's/storageClassName: ceph-block/storageClassName: local-path/g; s/storage: 20Gi/storage: 2Gi/g' \
   | k apply --server-side --force-conflicts -f -
-k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/kube-state-metrics/components/9.2.0"
-k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/opentelemetry-collector/components/0.185.0"
+k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/kube-state-metrics/components/$(app_ver kube-state-metrics)"
+k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/opentelemetry-collector/components/$(app_ver opentelemetry-collector)"
 
 echo "=== [6/9] Perses operator + HTTPProxy datasources + Cluster dashboard ==="
 k apply --server-side -f "${REPO_ROOT}/manifests/perses-operator/overlays/homelab/resources/00-namespace.yaml"
-k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/perses-operator/components/0.6.1"
+k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/perses-operator/components/$(app_ver perses-operator)"
 k -n perses rollout status deploy/perses-operator-controller-manager --timeout=180s
 k apply --server-side -f "${REPO_ROOT}/manifests/perses-operator/overlays/homelab/resources/25-provisioning.yaml"
 k apply --server-side -f - <<'EOF'
@@ -157,15 +163,15 @@ spec:
       - {name: perses-provisioning, key: project.yaml}
       - {name: perses-provisioning, key: ds-vm.yaml}
       - {name: perses-provisioning, key: ds-vl.yaml}
+      - {name: perses-provisioning, key: dash-cluster.yaml}
   resources:
     requests: {cpu: 50m, memory: 128Mi}
     limits: {memory: 512Mi}
 EOF
-k apply --server-side -f "${REPO_ROOT}/manifests/perses-operator/overlays/homelab/resources/60-dashboard-cluster-overview.yaml"
 
 echo "=== [7/9] CNPG + backup-free Postgres Cluster ==="
-if [[ -d "${REPO_ROOT}/manifests/cnpg/components/0.30.0" ]]; then
-  k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/cnpg/components/0.30.0"
+if [[ -d "${REPO_ROOT}/manifests/cnpg/components/$(app_ver cnpg)" ]]; then
+  k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/cnpg/components/$(app_ver cnpg)"
   k -n cnpg-system rollout status deploy/cnpg-cloudnative-pg --timeout=180s
   k apply --server-side -f "${REPO_ROOT}/manifests/cnpg/overlays/homelab/resources/00-namespace.yaml"
   k apply --server-side -f - <<'EOF'
@@ -184,7 +190,7 @@ EOF
 fi
 
 echo "=== [8/9] SPIRE + workload-to-workload mTLS demo ==="
-k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/spire-crds/components/0.6.1"
+k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/spire-crds/components/$(app_ver spire-crds)"
 kustomize build "${REPO_ROOT}/manifests/spire/overlays/homelab" \
   | sed 's/storageClassName: ceph-block/storageClassName: local-path/g' \
   | k apply --server-side --force-conflicts -f -
@@ -197,7 +203,7 @@ fi
 
 echo "=== [9/9] default-backend + dark-mode Portal + HTTPRoutes ==="
 k apply --server-side -f "${REPO_ROOT}/manifests/default-backend/resources/namespace.yaml"
-for f in service-account.yaml configuration.yaml daemonset.yaml service.yaml; do
+for f in service-account.yaml configuration.yaml deployment.yaml service.yaml; do
   k apply --server-side -n default-backend -f "${REPO_ROOT}/manifests/default-backend/resources/${f}"
 done
 k label ns perses victoria-metrics victoria-logs default-backend shared-gateway-access=true --overwrite
