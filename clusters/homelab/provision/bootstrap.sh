@@ -95,5 +95,14 @@ name: cluster-bootstrap
   kubectl -n kube-system rollout restart daemonset/cilium
   kubectl -n kube-system rollout status daemonset/cilium --timeout=5m
   "$(dirname "$0")/pocket-id-state.sh" restore
+  echo "Uploading cosign public key to zot..."
+  until kubectl -n zot rollout status deploy/zot --timeout=5m >/dev/null 2>&1; do sleep 5; done
+  cosign_pub="$(yq -r '.spec.attestors[0].cosign.key.data' "$(dirname "$0")/../../../manifests/kyverno/overlays/homelab/resources/imagevalidatingpolicy-zot.yaml")"
+  until printf '%s' "${cosign_pub}" | curl -sf --max-time 10 -X POST -H 'Content-Type: text/plain' --data-binary @- "https://zot${suffix}/v2/_zot/ext/cosign" >/dev/null; do
+    echo "Retrying zot cosign key upload..."
+    sleep 5
+  done
+  kubectl -n zot rollout restart deploy/zot
+  kubectl -n zot rollout status deploy/zot --timeout=120s
 }
 bootstrap

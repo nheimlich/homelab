@@ -18,6 +18,11 @@ echo "[1/6] Checking required tools..."
 echo "[2/6] Cleaning local generated files..."
 ./scripts/common.sh clean
 
+if kubectl -n pocket-id get deploy pocket-id >/dev/null 2>&1; then
+  echo "Backing up Pocket ID state before reset..."
+  "${SCRIPT_DIR}/pocket-id-state.sh" backup || true
+fi
+
 echo "[3/6] Resetting Talos nodes..."
 "${SCRIPT_DIR}/reset.sh"
 

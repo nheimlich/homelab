@@ -52,7 +52,7 @@ versions:
     spegel: 0.8.3
     spire: 0.31.2
     spire-crds: 0.6.1
-    tekton-pipelines: v1.19.0
+    tekton-pipelines: v1.20.0
     velero: 12.2.6
     victoria-logs: 0.13.15
     victoria-metrics: 0.54.0
