@@ -6,6 +6,7 @@ resources:
   - clusterrolebinding.yaml
   - configmap.yaml
   - customresourcedefinition.yaml
+  - daemonset.yaml
   - deployment.yaml
   - role.yaml
   - rolebinding.yaml

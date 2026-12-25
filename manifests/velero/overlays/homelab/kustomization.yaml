@@ -4,4 +4,5 @@ resources:
   - ../../components/12.2.6
   - resources
 patches:
+  - path: patches/namespace-psa.yaml
   - path: patches/resources.yaml

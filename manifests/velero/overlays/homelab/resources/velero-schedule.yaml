@@ -13,4 +13,4 @@ spec:
       - victoria-metrics
       - victoria-logs
     snapshotVolumes: false
-    defaultVolumesToFsBackup: false
+    defaultVolumesToFsBackup: true

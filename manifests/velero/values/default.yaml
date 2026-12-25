@@ -9,7 +9,17 @@ credentials:
   useSecret: true
   existingSecret: velero-rgw-credentials
 snapshotsEnabled: false
+deployNodeAgent: true
+nodeAgent:
+  resources:
+    requests:
+      cpu: 25m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
 configuration:
+  uploaderType: kopia
   backupStorageLocation:
     - name: default
       provider: aws
