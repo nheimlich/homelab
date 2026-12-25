@@ -29,6 +29,17 @@ spec:
         requests:
           storage: 1Gi
   serviceAccountName: perses-server
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: ["ALL"]
+  volumes:
+    - name: tmp
+      emptyDir: {}
+  volumeMounts:
+    - name: tmp
+      mountPath: /tmp
   config:
     database:
       file:

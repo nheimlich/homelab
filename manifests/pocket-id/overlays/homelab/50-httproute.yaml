@@ -5,6 +5,7 @@ metadata:
   namespace: pocket-id
   annotations:
     external-dns.kubernetes.io/hostname: id.nhlabs.org
+    portal.nhlabs.org/title: Pocket ID
 spec:
   hostnames:
     - id.nhlabs.org

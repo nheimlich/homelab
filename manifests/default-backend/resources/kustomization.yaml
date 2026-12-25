@@ -7,5 +7,6 @@ resources:
   - http_redirect.yaml
   - http_route.yaml
   - namespace.yaml
+  - portal.yaml
   - service-account.yaml
   - service.yaml

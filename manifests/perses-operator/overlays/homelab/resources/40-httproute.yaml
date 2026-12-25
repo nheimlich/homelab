@@ -9,6 +9,7 @@ metadata:
     app.kubernetes.io/component: networking
   annotations:
     external-dns.kubernetes.io/hostname: monitoring.nhlabs.org
+    portal.nhlabs.org/title: Perses
 spec:
   hostnames:
     - monitoring.nhlabs.org

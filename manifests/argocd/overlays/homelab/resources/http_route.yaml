@@ -3,6 +3,7 @@ kind: HTTPRoute
 metadata:
   annotations:
     external-dns.kubernetes.io/hostname: cd.nhlabs.org
+    portal.nhlabs.org/title: ArgoCD
   name: https
 spec:
   hostnames:

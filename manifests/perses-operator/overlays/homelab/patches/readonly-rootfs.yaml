@@ -1,0 +1,15 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: perses-operator-controller-manager
+  namespace: perses
+spec:
+  template:
+    spec:
+      containers:
+        - name: manager
+          securityContext:
+            readOnlyRootFilesystem: true
+        - name: kube-rbac-proxy
+          securityContext:
+            readOnlyRootFilesystem: true

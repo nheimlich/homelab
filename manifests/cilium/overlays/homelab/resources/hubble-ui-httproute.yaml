@@ -10,6 +10,7 @@ metadata:
     app.kubernetes.io/component: networking
   annotations:
     external-dns.kubernetes.io/hostname: hubble.nhlabs.org
+    portal.nhlabs.org/title: Hubble UI
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io
@@ -23,8 +24,8 @@ spec:
     - backendRefs:
         - group: ''
           kind: Service
-          name: hubble-ui
-          port: 80
+          name: hubble-oauth2-proxy
+          port: 4180
           weight: 1
       matches:
         - path:
