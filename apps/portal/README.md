@@ -30,7 +30,7 @@ Ultra-minimal, zero-dependency Go web app that discovers Kubernetes `HTTPRoute` 
 
 ## Homelab
 
-Live at `https://portal.nhlabs.org` (manifests under `manifests/default-backend/resources/portal.yaml`, image hosted in `zot.nhlabs.org/portal`).
+Live at `https://portal.nhlabs.org` (manifests under `manifests/portal/`, image hosted in `zot.nhlabs.org/portal`).
 
 ## Endpoints
 

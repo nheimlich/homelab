@@ -6,6 +6,11 @@ COPY go.mod main.go ./
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags="-s -w" -o /portal .
 
 FROM scratch
+LABEL org.opencontainers.image.title="Cluster Portal" \
+      org.opencontainers.image.description="Minimal Go web app discovering Kubernetes HTTPRoutes" \
+      org.opencontainers.image.source="https://github.com/nheimlich/homelab" \
+      org.opencontainers.image.url="https://portal.nhlabs.org" \
+      org.opencontainers.image.vendor="nhlabs"
 COPY --from=build /portal /portal
 USER 65532:65532
 EXPOSE 8080
