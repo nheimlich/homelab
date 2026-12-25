@@ -2,7 +2,7 @@ server:
   retentionPeriod: "30d"
   persistentVolume:
     enabled: true
-    storageClassName: ceph-block
+    storageClassName: local-path
     size: 30Gi
   resources:
     requests:

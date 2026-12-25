@@ -190,22 +190,6 @@ alternateConfig:
                 regex: "([^:]+)(?::\\d+)?"
                 replacement: "$1:8888"
                 target_label: __address__
-          - job_name: rook-ceph-exporter
-            scrape_interval: 30s
-            kubernetes_sd_configs:
-              - role: pod
-            relabel_configs:
-              - source_labels: [__meta_kubernetes_pod_node_name]
-                action: keep
-                regex: "${env:OTEL_K8S_NODE_NAME}"
-              - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_container_name]
-                action: keep
-                regex: "rook-ceph;ceph-exporter"
-              - source_labels: [__address__]
-                action: replace
-                regex: "([^:]+)(?::\\d+)?"
-                replacement: "$1:9926"
-                target_label: __address__
           - job_name: cnpg
             scrape_interval: 30s
             kubernetes_sd_configs:

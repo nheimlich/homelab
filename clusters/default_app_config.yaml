@@ -66,6 +66,14 @@ apps:
     namespace: spegel
     create_namespace: true
 
+  local-path-provisioner:
+    type: url
+    url: "https://raw.githubusercontent.com/rancher/local-path-provisioner/${VERSION}/deploy/local-path-storage.yaml"
+    namespace: local-path-storage
+    create_namespace: true
+    github_repo: "rancher/local-path-provisioner"
+    kustomize_namespace: false
+
   cert-manager:
     type: helm
     repo_name: jetstack
@@ -82,33 +90,6 @@ apps:
     chart: external-dns
     namespace: external-dns
     create_namespace: true
-
-  rook-ceph:
-    type: helm
-    repo_name: rook-release
-    repo_url: "https://charts.rook.io/release"
-    chart: rook-ceph
-    namespace: rook-ceph
-    kustomize_namespace: false
-    create_namespace: true
-
-  rook-ceph-cluster:
-    type: helm
-    repo_name: rook-release
-    repo_url: "https://charts.rook.io/release"
-    chart: rook-ceph-cluster
-    namespace: rook-ceph
-    kustomize_namespace: false
-    create_namespace: false
-
-  ceph-csi-drivers:
-    type: helm
-    repo_name: ceph-csi-operator
-    repo_url: "https://ceph.github.io/ceph-csi-operator"
-    chart: ceph-csi-drivers
-    namespace: rook-ceph
-    kustomize_namespace: false
-    create_namespace: false
 
   cilium:
     type: helm

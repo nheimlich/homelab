@@ -1,4 +1,0 @@
-csi:
-  installCsiOperator: true
-ceph-csi-operator:
-  enabled: true

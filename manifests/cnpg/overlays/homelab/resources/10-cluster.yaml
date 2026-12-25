@@ -11,4 +11,4 @@ spec:
       memory: 128Mi
   storage:
     size: 3Gi
-    storageClass: ceph-block
+    storageClass: local-path

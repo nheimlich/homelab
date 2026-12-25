@@ -321,26 +321,6 @@ data:
               - __address__
               target_label: __address__
             scrape_interval: 30s
-          - job_name: rook-ceph-exporter
-            kubernetes_sd_configs:
-            - role: pod
-            relabel_configs:
-            - action: keep
-              regex: ${env:OTEL_K8S_NODE_NAME}
-              source_labels:
-              - __meta_kubernetes_pod_node_name
-            - action: keep
-              regex: rook-ceph;ceph-exporter
-              source_labels:
-              - __meta_kubernetes_namespace
-              - __meta_kubernetes_pod_container_name
-            - action: replace
-              regex: ([^:]+)(?::\d+)?
-              replacement: $1:9926
-              source_labels:
-              - __address__
-              target_label: __address__
-            scrape_interval: 30s
           - job_name: cnpg
             kubernetes_sd_configs:
             - role: pod

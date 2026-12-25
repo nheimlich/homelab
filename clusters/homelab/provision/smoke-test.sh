@@ -17,12 +17,8 @@ else
 fi
 
 echo "=== ArgoCD ==="
-ceph_health=$(kubectl -n rook-ceph get cephcluster -o jsonpath='{.items[0].status.ceph.health}' 2>/dev/null || true)
 out_of_sync=$(kubectl -n argocd get applications.argoproj.io -o jsonpath='{range .items[?(@.status.sync.status!="Synced")]}{.metadata.name}{"\n"}{end}' 2>/dev/null || true)
 degraded=$(kubectl -n argocd get applications.argoproj.io -o jsonpath='{range .items[?(@.status.health.status=="Degraded")]}{.metadata.name}{"\n"}{end}' 2>/dev/null || true)
-if [[ "${ceph_health}" == "HEALTH_WARN" ]]; then
-  degraded="$(grep -vx 'rook-ceph-cluster' <<< "${degraded}" || true)"
-fi
 if [[ -z "${out_of_sync}" && -z "${degraded}" ]]; then
   pass "All ArgoCD Applications Synced and non-Degraded"
 else
@@ -45,11 +41,24 @@ else
   fail "Unsynced ExternalSecrets: $(echo "${unsynced_es}" | tr '\n' ' ')"
 fi
 
-echo "=== Ceph Storage ==="
-if [[ "${ceph_health}" == "HEALTH_OK" || "${ceph_health}" == "HEALTH_WARN" ]]; then
-  pass "Ceph health: ${ceph_health}"
+echo "=== Storage ==="
+default_sc=$(kubectl get sc local-path -o jsonpath='{.metadata.annotations.storageclass\.kubernetes\.io/is-default-class}' 2>/dev/null || true)
+if [[ "${default_sc}" == "true" ]]; then
+  pass "StorageClass/local-path is default"
 else
-  fail "Ceph health: ${ceph_health:-unavailable}"
+  fail "StorageClass/local-path default=${default_sc:-missing}"
+fi
+garage_ready=$(kubectl -n garage get sts garage -o jsonpath='{.status.readyReplicas}' 2>/dev/null || true)
+if [[ "${garage_ready:-0}" -eq 3 ]]; then
+  pass "Garage 3/3 Ready"
+else
+  fail "Garage Ready=${garage_ready:-0}/3"
+fi
+bsl_phase=$(kubectl -n velero get bsl default -o jsonpath='{.status.phase}' 2>/dev/null || true)
+if [[ "${bsl_phase}" == "Available" ]]; then
+  pass "Velero BSL Available"
+else
+  fail "Velero BSL=${bsl_phase:-missing}"
 fi
 
 echo "=== HTTPS Endpoints ==="

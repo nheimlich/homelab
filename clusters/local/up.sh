@@ -117,10 +117,10 @@ EOF
 
 echo "=== [5/9] Observability: VM + vmalert + Alertmanager + VL + KSM + OTel ==="
 kustomize build "${REPO_ROOT}/manifests/victoria-metrics/overlays/homelab" \
-  | sed 's/storageClassName: ceph-block/storageClassName: local-path/g; s/storage: 30Gi/storage: 2Gi/g' \
+  | sed 's/storage: 30Gi/storage: 2Gi/g' \
   | k apply --server-side --force-conflicts -f -
 kustomize build "${REPO_ROOT}/manifests/victoria-logs/components/$(app_ver victoria-logs)" \
-  | sed 's/storageClassName: ceph-block/storageClassName: local-path/g; s/storage: 20Gi/storage: 2Gi/g' \
+  | sed 's/storage: 20Gi/storage: 2Gi/g' \
   | k apply --server-side --force-conflicts -f -
 k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/kube-state-metrics/components/$(app_ver kube-state-metrics)"
 k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/opentelemetry-collector/components/$(app_ver opentelemetry-collector)"
@@ -192,7 +192,6 @@ fi
 echo "=== [8/9] SPIRE + workload-to-workload mTLS demo ==="
 k apply --server-side --force-conflicts -k "${REPO_ROOT}/manifests/spire-crds/components/$(app_ver spire-crds)"
 kustomize build "${REPO_ROOT}/manifests/spire/overlays/homelab" \
-  | sed 's/storageClassName: ceph-block/storageClassName: local-path/g' \
   | k apply --server-side --force-conflicts -f -
 k -n spire-system rollout status sts/spire-server --timeout=180s
 k -n spire-system rollout status ds/spire-agent --timeout=180s

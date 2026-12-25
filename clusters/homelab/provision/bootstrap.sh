@@ -32,11 +32,6 @@ bootstrap() {
       echo "Retrying..."
       sleep 5
     done
-    printf "wiping disk for ceph installation on %s\n" "${n}"
-    until talosctl wipe disk sda -n "${network}${i}" -e "${network}${i}"; do
-      echo "Retrying..."
-      sleep 5
-    done
   done
 
   IFS=":" read -r first_n first_i <<< "${stat_data[0]}"
@@ -95,6 +90,7 @@ name: cluster-bootstrap
   kubectl -n kube-system rollout restart daemonset/cilium
   kubectl -n kube-system rollout status daemonset/cilium --timeout=5m
   "$(dirname "$0")/pocket-id-state.sh" restore
+  "$(dirname "$0")/garage-bootstrap.sh"
   echo "Uploading cosign public key to zot..."
   until kubectl -n zot rollout status deploy/zot --timeout=5m >/dev/null 2>&1; do sleep 5; done
   cosign_pub="$(yq -r '.spec.attestors[0].cosign.key.data' "$(dirname "$0")/../../../manifests/kyverno/overlays/homelab/resources/imagevalidatingpolicy-zot.yaml")"

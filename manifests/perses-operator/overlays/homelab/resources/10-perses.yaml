@@ -24,7 +24,7 @@ spec:
     pvcTemplate:
       accessModes:
         - ReadWriteOnce
-      storageClassName: ceph-block
+      storageClassName: local-path
       resources:
         requests:
           storage: 1Gi

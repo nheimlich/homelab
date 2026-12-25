@@ -109,7 +109,7 @@ spec:
       volumes:
         - name: cloud-credentials
           secret:
-            secretName: velero-rgw-credentials
+            secretName: velero-s3-credentials
         - name: plugins
           emptyDir: {}
         - name: scratch

@@ -60,6 +60,16 @@ encryption:
       lockToState: true
 ---
 apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: local-path
+provisioning:
+  diskSelector:
+    match: disk.dev_path == "${data_disk}"
+  minSize: 10GB
+filesystem:
+  type: xfs
+---
+apiVersion: v1alpha1
 kind: BridgeConfig
 name: br-homelab
 links:

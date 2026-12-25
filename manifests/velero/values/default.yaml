@@ -7,7 +7,7 @@ initContainers:
         name: plugins
 credentials:
   useSecret: true
-  existingSecret: velero-rgw-credentials
+  existingSecret: velero-s3-credentials
 snapshotsEnabled: false
 deployNodeAgent: true
 nodeAgent:
@@ -27,4 +27,4 @@ configuration:
       config:
         region: us-east-1
         s3ForcePathStyle: "true"
-        s3Url: http://rook-ceph-rgw-rgw-store.rook-ceph.svc.cluster.local:80
+        s3Url: http://garage-s3.garage.svc.cluster.local:3900

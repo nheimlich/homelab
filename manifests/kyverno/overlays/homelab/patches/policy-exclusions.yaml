@@ -14,7 +14,7 @@
           - cnpg-system
           - kyverno
           - envoy-gateway-system
-          - rook-ceph
+          - local-path-storage
           - kubevirt
           - cdi
           - spegel

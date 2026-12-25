@@ -9,14 +9,12 @@
       "description": "Helm chart versions pinned in the versions: map of clusters/*/app_config.yaml (app key == chart name)",
       "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
       "matchStrings": [
-        "(?m)^\\s{4}(?<depName>ceph-csi-drivers|external-dns|external-secrets|kube-state-metrics|kyverno|opentelemetry-collector|perses-operator|rook-ceph-cluster|rook-ceph|spire-crds|spire|velero|vpa|zot): (?<currentValue>[^\\s#]+)\\s*$"
+        "(?m)^\\s{4}(?<depName>external-dns|external-secrets|kube-state-metrics|kyverno|opentelemetry-collector|perses-operator|spire-crds|spire|velero|vpa|zot): (?<currentValue>[^\\s#]+)\\s*$"
       ],
       "datasourceTemplate": "helm",
       "registryUrls": [
         "https://charts.external-secrets.io",
         "https://kubernetes-sigs.github.io/external-dns/",
-        "https://charts.rook.io/release",
-        "https://ceph.github.io/ceph-csi-operator",
         "https://open-telemetry.github.io/opentelemetry-helm-charts",
         "https://perses.github.io/helm-charts",
         "https://victoriametrics.github.io/helm-charts",
@@ -112,6 +110,16 @@
         "(?m)^\\s{4}cdi: (?<currentValue>[^\\s#]+)\\s*$"
       ],
       "depNameTemplate": "kubevirt/containerized-data-importer",
+      "datasourceTemplate": "github-tags"
+    },
+    {
+      "customType": "regex",
+      "description": "local-path-provisioner URL component version (rancher/local-path-provisioner)",
+      "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
+      "matchStrings": [
+        "(?m)^\\s{4}local-path-provisioner: (?<currentValue>[^\\s#]+)\\s*$"
+      ],
+      "depNameTemplate": "rancher/local-path-provisioner",
       "datasourceTemplate": "github-tags"
     },
     {

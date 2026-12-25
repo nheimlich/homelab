@@ -1,7 +1,6 @@
 install_list:
     - argocd
     - cdi
-    - ceph-csi-drivers
     - cert-manager
     - cilium
     - cnpg
@@ -11,13 +10,12 @@ install_list:
     - kubelet-serving
     - kubevirt
     - kyverno
+    - local-path-provisioner
     - metrics-server
     - multus
     - opentelemetry-collector
     - opentelemetry-ebpf-instrumentation
     - perses-operator
-    - rook-ceph
-    - rook-ceph-cluster
     - shared-gateway
     - spegel
     - spire
@@ -31,7 +29,6 @@ install_list:
 versions:
     argocd: v3.6.7
     cdi: v1.67.0
-    ceph-csi-drivers: 1.1.2
     cert-manager: 1.22.0
     cilium: 1.20.6
     cnpg: 0.30.0
@@ -41,13 +38,12 @@ versions:
     kubelet-serving: v0.12.1
     kubevirt: v1.10.0
     kyverno: 3.10.0
+    local-path-provisioner: v0.0.39
     metrics-server: v0.9.2
     multus: v4.3.2
     opentelemetry-collector: 0.185.0
     opentelemetry-ebpf-instrumentation: 0.16.8
     perses-operator: 0.6.1
-    rook-ceph: 1.21.5
-    rook-ceph-cluster: 1.21.5
     shared-gateway: v1.7.1
     spegel: 0.8.3
     spire: 0.31.2
