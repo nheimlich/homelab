@@ -63,6 +63,9 @@ alternateConfig:
             kubernetes_sd_configs:
               - role: pod
             relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_node_name]
+                action: keep
+                regex: "${env:OTEL_K8S_NODE_NAME}"
               - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_container_name]
                 action: keep
                 regex: "kube-system;hubble-relay"
@@ -76,9 +79,12 @@ alternateConfig:
             kubernetes_sd_configs:
               - role: pod
             relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_node_name]
+                action: keep
+                regex: "${env:OTEL_K8S_NODE_NAME}"
               - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_container_name]
                 action: keep
-                regex: "cert-manager;(cert-manager|cert-manager-webhook|cert-manager-cainjector)"
+                regex: "cert-manager;(cert-manager-controller|cert-manager-webhook|cert-manager-cainjector)"
               - source_labels: [__address__]
                 action: replace
                 regex: "([^:]+)(?::\\d+)?"
@@ -89,6 +95,9 @@ alternateConfig:
             kubernetes_sd_configs:
               - role: pod
             relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_node_name]
+                action: keep
+                regex: "${env:OTEL_K8S_NODE_NAME}"
               - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_container_name]
                 action: keep
                 regex: "argocd;argocd-server"
@@ -102,6 +111,9 @@ alternateConfig:
             kubernetes_sd_configs:
               - role: pod
             relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_node_name]
+                action: keep
+                regex: "${env:OTEL_K8S_NODE_NAME}"
               - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_container_name]
                 action: keep
                 regex: "argocd;argocd-application-controller"
@@ -110,12 +122,14 @@ alternateConfig:
                 regex: "([^:]+)(?::\\d+)?"
                 replacement: "$1:8082"
                 target_label: __address__
-
           - job_name: kube-state-metrics
             scrape_interval: 30s
             kubernetes_sd_configs:
               - role: pod
             relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_node_name]
+                action: keep
+                regex: "${env:OTEL_K8S_NODE_NAME}"
               - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_container_name]
                 action: keep
                 regex: "kube-state-metrics;kube-state-metrics"
@@ -129,6 +143,9 @@ alternateConfig:
             kubernetes_sd_configs:
               - role: pod
             relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_node_name]
+                action: keep
+                regex: "${env:OTEL_K8S_NODE_NAME}"
               - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_container_name]
                 action: keep
                 regex: "opentelemetry;opentelemetry-collector"
@@ -142,6 +159,9 @@ alternateConfig:
             kubernetes_sd_configs:
               - role: pod
             relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_node_name]
+                action: keep
+                regex: "${env:OTEL_K8S_NODE_NAME}"
               - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_container_name]
                 action: keep
                 regex: "rook-ceph;ceph-exporter"
@@ -155,6 +175,9 @@ alternateConfig:
             kubernetes_sd_configs:
               - role: pod
             relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_node_name]
+                action: keep
+                regex: "${env:OTEL_K8S_NODE_NAME}"
               - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_container_name]
                 action: keep
                 regex: "database;postgres"
@@ -173,7 +196,7 @@ alternateConfig:
         exporters: [otlphttp/victoriametrics]
       logs:
         receivers: [filelog]
-        processors: [memory_limiter, batch, filter/victorialogs_errors]
+        processors: [memory_limiter, filter/victorialogs_errors, batch]
         exporters: [otlphttp/victorialogs]
     telemetry:
       metrics:

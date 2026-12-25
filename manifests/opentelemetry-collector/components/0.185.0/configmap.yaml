@@ -163,6 +163,10 @@ data:
             - role: pod
             relabel_configs:
             - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
               regex: kube-system;hubble-relay
               source_labels:
               - __meta_kubernetes_namespace
@@ -179,7 +183,11 @@ data:
             - role: pod
             relabel_configs:
             - action: keep
-              regex: cert-manager;(cert-manager|cert-manager-webhook|cert-manager-cainjector)
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: cert-manager;(cert-manager-controller|cert-manager-webhook|cert-manager-cainjector)
               source_labels:
               - __meta_kubernetes_namespace
               - __meta_kubernetes_pod_container_name
@@ -194,6 +202,10 @@ data:
             kubernetes_sd_configs:
             - role: pod
             relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
             - action: keep
               regex: argocd;argocd-server
               source_labels:
@@ -211,6 +223,10 @@ data:
             - role: pod
             relabel_configs:
             - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
               regex: argocd;argocd-application-controller
               source_labels:
               - __meta_kubernetes_namespace
@@ -226,6 +242,10 @@ data:
             kubernetes_sd_configs:
             - role: pod
             relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
             - action: keep
               regex: kube-state-metrics;kube-state-metrics
               source_labels:
@@ -243,6 +263,10 @@ data:
             - role: pod
             relabel_configs:
             - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
               regex: opentelemetry;opentelemetry-collector
               source_labels:
               - __meta_kubernetes_namespace
@@ -259,6 +283,10 @@ data:
             - role: pod
             relabel_configs:
             - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
               regex: rook-ceph;ceph-exporter
               source_labels:
               - __meta_kubernetes_namespace
@@ -274,6 +302,10 @@ data:
             kubernetes_sd_configs:
             - role: pod
             relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
             - action: keep
               regex: database;postgres
               source_labels:
@@ -297,8 +329,8 @@ data:
           processors:
           - k8s_attributes
           - memory_limiter
-          - batch
           - filter/victorialogs_errors
+          - batch
           receivers:
           - file_log
         metrics:

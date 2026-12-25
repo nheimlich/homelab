@@ -36,14 +36,14 @@ data:
             labels:
               severity: warning
             annotations:
-              summary: "Scrape target {{ $labels.job }} ({{ $labels.instance }}) is down"
+              summary: "Scrape target {{ index $labels \"service.name\" }} ({{ index $labels \"service.instance.id\" }}) is down"
           - alert: CertExpiringSoon
-            expr: (certmanager_dynamic_serving_certificate_expiration_timestamp_seconds - time()) < 86400 * 14
+            expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 86400 * 14
             for: 10m
             labels:
               severity: warning
             annotations:
-              summary: "cert-manager serving certificate expires in < 14 days"
+              summary: "Certificate {{ $labels.exported_namespace }}/{{ $labels.name }} expires in < 14 days"
           - alert: OTelCollectorHighMemory
             expr: otelcol_process_memory_rss > 512 * 1024 * 1024
             for: 5m

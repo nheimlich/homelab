@@ -6,6 +6,33 @@ metadata:
 spec:
   template:
     spec:
+      initContainers:
+        - name: wait-dns
+          image: docker.io/library/busybox:1.37.0
+          command:
+            - sh
+            - -c
+            - |
+              for host in victoria-metrics-victoria-metrics-single-server.victoria-metrics.svc.cluster.local victoria-logs-victoria-logs-single-server.victoria-logs.svc.cluster.local; do
+                until nslookup "${host}" >/dev/null 2>&1; do sleep 2; done
+              done
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              cpu: 50m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
       containers:
         - name: mtls-vm
           image: docker.io/ghostunnel/ghostunnel:v1.12.0-distroless
