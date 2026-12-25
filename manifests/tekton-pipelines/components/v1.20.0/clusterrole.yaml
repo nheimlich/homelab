@@ -5,6 +5,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -85,6 +86,10 @@ metadata:
     app.kubernetes.io/instance: default
     app.kubernetes.io/part-of: tekton-pipelines
 rules:
+  # Read namespace-scoped ConfigMaps for per-namespace configuration.
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list", "watch"]
   # The webhook needs to be able to get and update customresourcedefinitions,
   # mainly to update the webhook certificates.
   - apiGroups: ["apiextensions.k8s.io"]
@@ -125,6 +130,12 @@ rules:
     # When there are changes to the configs or secrets, knative updates the validatingwebhook config
     # with the updated certificates or the refreshed set of rules.
     verbs: ["get", "update", "delete"]
+  # The webhook needs to read namespace-scoped configmap
+  # ConfigMaps during admission to validate the artifact storage hierarchy.
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["config-artifact-storage"]
+    verbs: ["get"]
   - apiGroups: [""]
     resources: ["namespaces"]
     verbs: ["get"]
@@ -160,6 +171,7 @@ rules:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -202,6 +214,7 @@ rules:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -238,6 +251,7 @@ rules:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,

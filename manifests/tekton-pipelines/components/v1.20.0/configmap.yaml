@@ -1,10 +1,82 @@
 ---
+# Copyright 2026 The Tekton Authors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     https://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-artifact-storage
+  namespace: tekton-pipelines
+  labels:
+    app.kubernetes.io/instance: default
+    app.kubernetes.io/part-of: tekton-pipelines
+data:
+  _example: |
+    ################################
+    #                              #
+    #    EXAMPLE CONFIGURATION     #
+    #                              #
+    ################################
+
+    # Enable content artifact storage (default: "false").
+    # When disabled, content artifacts are digested and recorded in TaskRun
+    # status but not uploaded to a backend.
+    # NOTE: If oci-repository is set, enabled must be "true". Creating or
+    # updating Tasks/Pipelines that use artifacts will be rejected when
+    # oci-repository is non-empty and enabled is "false".
+    # enabled: "true"
+
+    # Backend type (default: "oci").
+    # backend: "oci"
+
+    # Artifacts smaller than this (in bytes, tar.gz size) may be stored
+    # inline in the step termination message / TaskRun status instead of
+    # being uploaded to the backend (default: "512", ceiling: "1024").
+    # inline-threshold: "512"
+
+    # --- OCI-specific configuration ---
+
+    # Default OCI repository for artifact staging (task-to-task passing).
+    # Required when backend is "oci"
+    # oci-repository: "registry.example.com/tekton/artifacts"
+
+    # Allow plain HTTP for the OCI registry (for local/dev registries) (default: "false").
+    # insecure: "false"
+
+    # Secret containing OCI registry credentials (kubernetes.io/dockerconfigjson).
+    # If not set, ServiceAccount imagePullSecrets are used.
+    # oci.credentialsSecret: "tekton-artifact-oci-creds"
+
+    # Attach output artifacts as OCI referrers to subject artifacts.
+    # Referrers are pushed to the subject's repository (same-repo constraint) (default: "true").
+    # oci.attachReferrers: "true"
+
+    # Tag pattern for artifact manifests in oci-repository.
+    # Variables: {{namespace}}, {{pipelinerun}}, {{taskrun}}, {{artifact}}
+    # Default: "{{namespace}}.{{taskrun}}.{{artifact}}"
+    # oci.tagPattern: "{{namespace}}.{{taskrun}}.{{artifact}}"
+
+    # Create a root OCI Index per PipelineRun and attach all artifacts
+    # as referrers to it. Useful when there is no subject artifact (default: "false").
+    # oci.groupByPipelineRun: "false"
+---
 # Copyright 2019 The Tekton Authors
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -22,6 +94,9 @@ metadata:
 data:
   _example: |
     ################################
+    #                              #
+    #    EXAMPLE CONFIGURATION     #
+    #                              #
     ################################
 
     # This block is not actually functional configuration,
@@ -69,6 +144,7 @@ data:
     # configuration provided for any Workspaces that a Task declares
     # but that a TaskRun does not explicitly provide.
     # default-task-run-workspace-binding: |
+    #   emptyDir: {}
 
     # default-max-matrix-combinations-count contains the default maximum number
     # of combinations from a Matrix, if none is specified.
@@ -105,11 +181,53 @@ data:
     # only if the existing resource requirements are empty, except Tekton internal
     # containers can be overridden by named entries such as prepare or place-scripts.
     # default-container-resource-requirements: |
+    #   place-scripts: # updates resource requirements of a 'place-scripts' container
+    #     requests:
+    #       memory: "64Mi"
+    #       cpu: "250m"
+    #     limits:
+    #       memory: "128Mi"
+    #       cpu: "500m"
     #
+    #   prepare: # updates resource requirements of a 'prepare' container
+    #     requests:
+    #       memory: "64Mi"
+    #       cpu: "250m"
+    #     limits:
+    #       memory: "256Mi"
+    #       cpu: "500m"
     #
+    #   working-dir-initializer: # updates resource requirements of a 'working-dir-initializer' container
+    #     requests:
+    #       memory: "64Mi"
+    #       cpu: "250m"
+    #     limits:
+    #       memory: "512Mi"
+    #       cpu: "500m"
     #
+    #   prefix-scripts: # updates resource requirements of containers which starts with 'scripts-'
+    #     requests:
+    #       memory: "64Mi"
+    #       cpu: "250m"
+    #     limits:
+    #       memory: "128Mi"
+    #       cpu: "500m"
     #
+    #   prefix-sidecar-scripts: # updates resource requirements of containers which starts with 'sidecar-scripts-'
+    #     requests:
+    #       memory: "64Mi"
+    #       cpu: "250m"
+    #     limits:
+    #       memory: "128Mi"
+    #       cpu: "500m"
     #
+    #   default: # updates resource requirements of init-containers and containers which has empty resource requirements
+    #     requests:
+    #       memory: "64Mi"
+    #       cpu: "250m"
+    #     limits:
+    #       memory: "256Mi"
+    #       cpu: "500m"
 
     # default-sidecar-log-polling-interval specifies the polling interval for the Tekton sidecar log results container.
     # This controls how frequently the sidecar checks for step completion files written by steps in a TaskRun.
@@ -133,6 +251,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -150,6 +269,9 @@ metadata:
 data:
   _example: |
     ################################
+    #                              #
+    #    EXAMPLE CONFIGURATION     #
+    #                              #
     ################################
 
     # This block is not actually functional configuration,
@@ -178,6 +300,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -340,6 +463,15 @@ data:
   # status.taskSpec/status.pipelineSpec snapshots by default to reduce etcd usage.
   # Set this flag to "true" to keep those descriptions during a migration window.
   keep-status-spec-descriptions: "false"
+  # Setting this flag to "true" enables namespace-scoped ConfigMap overrides for a
+  # limited set of TaskRun/PipelineRun defaulting and validation fields from
+  # config-defaults and feature-flags.
+  # Default: "false" (namespace overrides are ignored).
+  per-namespace-configuration: "false"
+  # Comma-separated list of additional supported fields that operators can lock from
+  # being overridden per namespace (beyond the built-in non-overridable set).
+  # Example: "coschedule,max-result-size"
+  # non-overridable-fields: ""
 ---
 # Copyright 2021 The Tekton Authors
 #
@@ -347,6 +479,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -367,7 +500,7 @@ data:
   # this ConfigMap such that even if we don't have access to
   # other resources in the namespace we still can have access to
   # this ConfigMap.
-  version: "v1.18.0"
+  version: "v1.20.0"
 ---
 # Copyright 2020 Tekton Authors LLC
 #
@@ -375,6 +508,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -392,6 +526,9 @@ metadata:
 data:
   _example: |
     ################################
+    #                              #
+    #    EXAMPLE CONFIGURATION     #
+    #                              #
     ################################
     # This block is not actually functional configuration,
     # but serves to illustrate the available configuration
@@ -423,6 +560,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -440,6 +578,9 @@ metadata:
 data:
   _example: |
     ################################
+    #                              #
+    #    EXAMPLE CONFIGURATION     #
+    #                              #
     ################################
     # This block is not actually functional configuration,
     # but serves to illustrate the available configuration
@@ -471,6 +612,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -488,6 +630,9 @@ metadata:
 data:
   _example: |
     ################################
+    #                              #
+    #    EXAMPLE CONFIGURATION     #
+    #                              #
     ################################
     # This block is not actually functional configuration,
     # but serves to illustrate the available configuration
@@ -519,6 +664,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -569,6 +715,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -587,6 +734,9 @@ data:
   metrics-protocol: prometheus
   _example: |
     ################################
+    #                              #
+    #    EXAMPLE CONFIGURATION     #
+    #                              #
     ################################
 
     # This block is not actually functional configuration,
@@ -603,8 +753,10 @@ data:
     # Default if not specified: "none"
     metrics-protocol: prometheus
 
-    # Metrics endpoint (for grpc/http protocols)
-    # Default: empty (uses default OTLP endpoint)
+    # Metrics endpoint (required for grpc/http protocols)
+    # For http/protobuf, include the signal path, for example:
+    # http://otel-collector.observability.svc.cluster.local:4318/v1/metrics
+    # A URL without a path targets "/".
     metrics-endpoint: ""
 
     # Metrics export interval (e.g., "30s", "1m")
@@ -623,8 +775,10 @@ data:
     # Default: none
     tracing-protocol: none
 
-    # Tracing endpoint (for grpc/http protocols)
-    # Default: empty
+    # Tracing endpoint (required for grpc/http protocols)
+    # For http/protobuf, include the signal path, for example:
+    # http://otel-collector.observability.svc.cluster.local:4318/v1/traces
+    # A URL without a path targets "/".
     tracing-endpoint: ""
 
     # Tracing sampling rate (0.0 to 1.0)
@@ -658,6 +812,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -682,6 +837,7 @@ metadata:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -699,6 +855,9 @@ metadata:
 data:
   _example: |
     ################################
+    #                              #
+    #    EXAMPLE CONFIGURATION     #
+    #                              #
     ################################
     # This block is not actually functional configuration,
     # but serves to illustrate the available configuration
@@ -727,6 +886,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -752,6 +912,9 @@ metadata:
 data:
   _example: |
     ################################
+    #                              #
+    #    EXAMPLE CONFIGURATION     #
+    #                              #
     ################################
     # This block is not actually functional configuration,
     # but serves to illustrate the available configuration
@@ -777,6 +940,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -808,6 +972,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -840,6 +1005,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -876,6 +1042,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -909,6 +1076,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -927,6 +1095,9 @@ metadata:
 data:
   _example: |
     ################################
+    #                              #
+    #    EXAMPLE CONFIGURATION     #
+    #                              #
     ################################
     # This block is not actually functional configuration,
     # but serves to illustrate the available configuration
@@ -958,6 +1129,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -1009,6 +1181,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -1028,6 +1201,9 @@ data:
   metrics-protocol: prometheus
   _example: |
     ################################
+    #                              #
+    #    EXAMPLE CONFIGURATION     #
+    #                              #
     ################################
 
     # This block is not actually functional configuration,
@@ -1044,8 +1220,10 @@ data:
     # Default if not specified: "none"
     metrics-protocol: prometheus
 
-    # Metrics endpoint (for grpc/http protocols)
-    # Default: empty (uses default OTLP endpoint)
+    # Metrics endpoint (required for grpc/http protocols)
+    # For http/protobuf, include the signal path, for example:
+    # http://otel-collector.observability.svc.cluster.local:4318/v1/metrics
+    # A URL without a path targets "/".
     metrics-endpoint: ""
 
     # Metrics export interval (e.g., "30s", "1m")
@@ -1057,8 +1235,10 @@ data:
     # Default: none
     tracing-protocol: none
 
-    # Tracing endpoint (for grpc/http protocols)
-    # Default: empty
+    # Tracing endpoint (required for grpc/http protocols)
+    # For http/protobuf, include the signal path, for example:
+    # http://otel-collector.observability.svc.cluster.local:4318/v1/traces
+    # A URL without a path targets "/".
     tracing-endpoint: ""
 
     # Tracing sampling rate (0.0 to 1.0)
@@ -1084,6 +1264,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -1138,6 +1319,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -1163,6 +1345,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -1193,10 +1376,13 @@ data:
   # If not set, the ARTIFACT_HUB_API env var or default (https://artifacthub.io) is used.
   # URLs must use http or https scheme.
   # artifact-hub-urls: |
+  #   - https://internal-hub.example.com/
+  #   - https://artifacthub.io/
   # Ordered list of Tekton Hub API URLs to try. First successful response wins.
   # If not set, the TEKTON_HUB_API env var is used.
   # URLs must use http or https scheme.
   # tekton-hub-urls: |
+  #   - https://api.hub.tekton.dev/
 ---
 # Copyright 2025 The Tekton Authors
 #
@@ -1204,6 +1390,7 @@ data:
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
+#     https://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
