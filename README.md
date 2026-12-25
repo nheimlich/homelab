@@ -5,6 +5,7 @@
 ├── clusters/
 │   ├── cluster-scoped.yaml       # Cluster-scoped K8s kinds (for namespace injection)
 │   ├── default_app_config.yaml   # App source definitions (URL / Helm repos)
+│   ├── local/                    # Local macOS apple/container dev cluster (up.sh, test.sh)
 │   └── homelab/
 │       ├── app_config.yaml       # Install list + version pins (single source of truth)
 │       ├── applications.yaml     # ArgoCD ApplicationSet
@@ -24,7 +25,6 @@
 │       └── resources/            # Shared non-versioned resources
 ├── scripts/
 │   ├── generate-manifests        # Wrapper for the Go tool
-│   ├── local-up.sh               # Local macOS apple/container cluster bootstrap
 │   └── tool/                     # Manifest generator & OIDC JWK utility (Go)
 ├── tofu/                         # OpenTofu (GCP + GitHub)
 └── Makefile
@@ -34,7 +34,7 @@ See [docs/wif.md](docs/wif.md) for GCP Workload Identity setup.
 
 **Cluster:** 3× Lenovo M75q Gen 2 (`sol`/`clu`/`ion`, `10.0.0.111–113`, VIP `10.0.0.115`), Talos `v1.14.9` / K8s `v1.37.4`, Cilium `1.20.6` (`10.0.0.150–200`, Gateway `10.0.0.153`), Rook-Ceph RBD/RGW, Pocket ID OIDC PKCE, ESO (GCP WIF), SPIRE/ghostunnel mTLS on VictoriaMetrics/Logs, internal-only via Tailscale.
 
-**Lifecycle:** `make rebuild` | `make smoke-test` | `make shutdown` | `make upgrade` | `make kubescape` | `./scripts/local-up.sh` (macOS `apple/container` dev cluster).
+**Lifecycle:** `make rebuild` | `make smoke-test` | `make shutdown` | `make upgrade` | `make kubescape` | `./clusters/local/up.sh` (macOS `apple/container` dev cluster).
 
 **Manifest Generation:**
 ```sh
