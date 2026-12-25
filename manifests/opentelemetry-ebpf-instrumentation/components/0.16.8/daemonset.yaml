@@ -1,0 +1,65 @@
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: opentelemetry-ebpf-instrumentation
+  namespace: opentelemetry
+  labels:
+    app.kubernetes.io/name: opentelemetry-ebpf-instrumentation
+    app.kubernetes.io/instance: opentelemetry-ebpf-instrumentation
+    app.kubernetes.io/version: "v1.0.1"
+    app.kubernetes.io/part-of: obi
+    app.kubernetes.io/component: workload
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opentelemetry-ebpf-instrumentation
+      app.kubernetes.io/instance: opentelemetry-ebpf-instrumentation
+  updateStrategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        checksum/config: 4a7a2329ce5cfcbd22f334c24946e8d093f24223d05d97ff63c0f6484936cb90
+      labels:
+        app.kubernetes.io/name: opentelemetry-ebpf-instrumentation
+        app.kubernetes.io/instance: opentelemetry-ebpf-instrumentation
+        app.kubernetes.io/version: "v1.0.1"
+        app.kubernetes.io/part-of: obi
+        app.kubernetes.io/component: workload
+    spec:
+      serviceAccountName: opentelemetry-ebpf-instrumentation
+      hostPID: true
+      initContainers:
+      containers:
+        - name: ebpf-instrument
+          image: ghcr.io/open-telemetry/opentelemetry-ebpf-instrumentation/ebpf-instrument:v1.0.1
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            privileged: true
+          ports:
+          - name: metrics
+            containerPort: 9090
+            protocol: TCP
+          resources:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 25m
+              memory: 128Mi
+          env:
+            - name: OTEL_EBPF_CONFIG_PATH
+              value: "/etc/ebpf-instrument/config/ebpf-instrument-config.yml"
+            - name: HOST_IP
+              valueFrom:
+                fieldRef:
+                  apiVersion: v1
+                  fieldPath: status.hostIP
+          volumeMounts:
+            - mountPath: /etc/ebpf-instrument/config
+              name: ebpf-instrument-config
+      volumes:
+        - name: ebpf-instrument-config
+          configMap:
+            name: opentelemetry-ebpf-instrumentation

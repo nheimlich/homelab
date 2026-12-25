@@ -1,0 +1,77 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: opentelemetry-ebpf-instrumentation
+  namespace: opentelemetry
+  labels:
+    app.kubernetes.io/name: opentelemetry-ebpf-instrumentation
+    app.kubernetes.io/instance: opentelemetry-ebpf-instrumentation
+    app.kubernetes.io/version: "v1.0.1"
+    app.kubernetes.io/part-of: obi
+    app.kubernetes.io/component: config
+data:
+  ebpf-instrument-config.yml: |
+    extensions:
+      obi:
+        capture:
+          instrumentation:
+            dns:
+              enabled:
+                metrics: false
+                traces: false
+          network:
+            capture:
+              enabled: false
+              filters:
+                metrics:
+                  k8s_dst_owner_name:
+                    not_match: '{kube*,*jaeger-agent*,*prometheus*,*promtail*,*grafana-agent*}'
+                  k8s_src_owner_name:
+                    not_match: '{kube*,*jaeger-agent*,*prometheus*,*promtail*,*grafana-agent*}'
+                traces:
+                  k8s_dst_owner_name:
+                    not_match: '{kube*,*jaeger-agent*,*prometheus*,*promtail*,*grafana-agent*}'
+                  k8s_src_owner_name:
+                    not_match: '{kube*,*jaeger-agent*,*prometheus*,*promtail*,*grafana-agent*}'
+          policy:
+            default_action: exclude
+            match_order: first_match_wins
+          rules:
+          - action: exclude
+            match:
+              process:
+                exe_path_glob:
+                - '{*/obi,obi,*ebpf-instrument*,*otelcol*}'
+            name: exclude-collectors
+          - action: include
+            match:
+              kubernetes:
+                namespace_glob:
+                - portal
+                - default-backend
+                - pocket-id
+                - argocd
+                - zot
+                - perses
+              process:
+                exe_path_glob:
+                - '*'
+            name: include-platform-apps
+        enrich:
+          enrichers:
+            kubernetes:
+              mode: enabled
+        version: "2.0"
+    file_format: "1.0"
+    log_level: info
+    meter_provider:
+      readers:
+      - pull:
+          exporter:
+            prometheus/development:
+              port: 9090
+    propagator: {}
+    resource: {}
+    tracer_provider:
+      processors: []

@@ -1,0 +1,19 @@
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: opentelemetry-ebpf-instrumentation
+  labels:
+    app.kubernetes.io/name: opentelemetry-ebpf-instrumentation
+    app.kubernetes.io/instance: opentelemetry-ebpf-instrumentation
+    app.kubernetes.io/version: "v1.0.1"
+    app.kubernetes.io/part-of: obi
+    app.kubernetes.io/component: rbac
+subjects:
+  - kind: ServiceAccount
+    name: opentelemetry-ebpf-instrumentation
+    namespace: opentelemetry
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: opentelemetry-ebpf-instrumentation

@@ -1,0 +1,62 @@
+namespaceOverride: opentelemetry
+contextPropagation:
+  enabled: false
+resources:
+  requests:
+    cpu: 25m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+config:
+  data:
+    file_format: "1.0"
+    log_level: info
+    tracer_provider:
+      processors: []
+    meter_provider:
+      readers:
+        - pull:
+            exporter:
+              prometheus/development:
+                port: 9090
+    extensions:
+      obi:
+        version: "2.0"
+        enrich:
+          enrichers:
+            kubernetes:
+              mode: enabled
+        capture:
+          instrumentation:
+            dns:
+              enabled:
+                metrics: false
+                traces: false
+          network:
+            capture:
+              enabled: false
+          policy:
+            default_action: exclude
+            match_order: first_match_wins
+          rules:
+            - name: exclude-collectors
+              action: exclude
+              match:
+                process:
+                  exe_path_glob:
+                    - "{*/obi,obi,*ebpf-instrument*,*otelcol*}"
+            - name: include-platform-apps
+              action: include
+              match:
+                kubernetes:
+                  namespace_glob:
+                    - portal
+                    - default-backend
+                    - pocket-id
+                    - argocd
+                    - zot
+                    - perses
+                process:
+                  exe_path_glob:
+                    - "*"
