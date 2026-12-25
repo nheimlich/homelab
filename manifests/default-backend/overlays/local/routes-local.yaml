@@ -1,0 +1,134 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: perses-local
+  namespace: perses
+  annotations:
+    portal.nhlabs.org/title: Perses
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: local-gateway
+      namespace: shared-gateway
+      sectionName: http
+  hostnames:
+    - perses.dev.nhlabs.org
+  rules:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: perses
+          port: 8080
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: victoria-metrics-local
+  namespace: victoria-metrics
+  annotations:
+    portal.nhlabs.org/title: VictoriaMetrics
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: local-gateway
+      namespace: shared-gateway
+      sectionName: http
+  hostnames:
+    - metrics.dev.nhlabs.org
+  rules:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: victoria-metrics-victoria-metrics-single-server
+          port: 8428
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: victoria-logs-local
+  namespace: victoria-logs
+  annotations:
+    portal.nhlabs.org/title: VictoriaLogs
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: local-gateway
+      namespace: shared-gateway
+      sectionName: http
+  hostnames:
+    - logs.dev.nhlabs.org
+  rules:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: victoria-logs-victoria-logs-single-server
+          port: 9428
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: alertmanager-local
+  namespace: victoria-metrics
+  annotations:
+    portal.nhlabs.org/title: Alertmanager
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: local-gateway
+      namespace: shared-gateway
+      sectionName: http
+  hostnames:
+    - alerts.dev.nhlabs.org
+  rules:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: alertmanager
+          port: 9093
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: nginx-local
+  namespace: default-backend
+  annotations:
+    portal.nhlabs.org/title: Default Backend
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: local-gateway
+      namespace: shared-gateway
+      sectionName: http
+  hostnames:
+    - nginx.dev.nhlabs.org
+  rules:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: nginx-service
+          port: 80
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
