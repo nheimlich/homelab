@@ -1,0 +1,12 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: zot-config
+  namespace: zot
+  labels:
+    app.kubernetes.io/name: zot
+    app.kubernetes.io/instance: zot
+    app.kubernetes.io/version: "v2.1.24"
+data:
+  config.json: "{\n  \"distSpecVersion\": \"1.1.1\",\n  \"storage\": { \"rootDirectory\": \"/var/lib/registry\" },\n  \"http\": {\n    \"address\": \"0.0.0.0\",\n    \"port\": \"5000\",\n    \"readTimeout\": \"60s\",\n    \"writeTimeout\": \"60s\"\n  },\n  \"log\": { \"level\": \"info\" },\n  \"extensions\": {\n    \"search\": { \"enable\": true },\n    \"ui\": { \"enable\": true },\n    \"metrics\": { \"enable\": true },\n    \"trust\": {\n      \"enable\": true,\n      \"cosign\": true\n    }\n  }\n}"

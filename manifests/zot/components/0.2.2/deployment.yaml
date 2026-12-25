@@ -19,6 +19,7 @@ spec:
   template:
     metadata:
       annotations:
+        checksum/configFiles: 81a23a44b04801bdae13b0d85d93c73e3219dba4b0bc977f3631f4e70331f129
       labels:
         app.kubernetes.io/name: zot
         app.kubernetes.io/instance: zot
@@ -37,6 +38,8 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/registry
+            - mountPath: '/etc/zot'
+              name: zot-config
           livenessProbe:
             initialDelaySeconds: 5
             httpGet:
@@ -60,4 +63,9 @@ spec:
       volumes:
         - name: data
           emptyDir: {}
+        - name: zot-config
+          projected:
+            sources:
+              - configMap:
+                  name: zot-config
       dnsPolicy: ClusterFirst
