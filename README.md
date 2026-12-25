@@ -3,64 +3,55 @@
 **Directory Structure:**
 ```sh
 ├── clusters/
-│   ├── default_app_config.yaml   # App source definitions (URL/helm repos)
-│   ├── types/
-│   │   └── {type}/               # Cluster types: talos, kind, openshift, etc.
-│   │       ├── config.yaml       # Type metadata
-│   │       ├── app_config.yaml   # Install list + version pins per app
-│   │       └── provision/        # Bootstrap scripts for this type
-│   └── envs/
-│       └── {env}/                # Environments: homelab, local, etc.
-│           ├── config.yaml       # Links to a type (type: talos)
-│           ├── applications.yaml # ArgoCD ApplicationSet
-│           └── docs.md
+│   ├── cluster-scoped.yaml       # Cluster-scoped K8s kinds (for namespace injection)
+│   ├── default_app_config.yaml   # App source definitions (URL / Helm repos)
+│   └── homelab/
+│       ├── app_config.yaml       # Install list + version pins (single source of truth)
+│       ├── applications.yaml     # ArgoCD ApplicationSet
+│       └── provision/            # Talos bootstrap & lifecycle scripts
 ├── manifests/
 │   └── {app_name}/
 │       ├── values/
-│       │   ├── default.yaml      # Helm values for all types
-│       │   └── {type}.yaml       # Type-specific Helm values
+│       │   ├── default.yaml      # Helm values (optional {env}.yaml override)
 │       ├── components/
-│       │   ├── {version}/        # URL-sourced app components (shared across types)
-│       │   └── {type}/{version}/ # Helm-rendered components (type-specific)
+│       │   └── {version}/        # Pre-rendered manifests (uniform for URL & Helm)
 │       ├── overlays/
 │       │   └── {env}/
 │       │       ├── kustomization.yaml  # Generated, points to components
-│       │       ├── patches/           # Environment-specific patches
-│       │       └── resources/         # Additional overlay resources
-│       ├── patches/             # Shared patches
-│       └── resources/           # Shared non-versioned resources
+│       │       ├── patches/            # Environment-specific patches
+│       │       └── resources/          # Additional overlay resources
+│       ├── patches/              # Shared patches
+│       └── resources/            # Shared non-versioned resources
 ├── scripts/
-│   ├── generate-manifests       # Wrapper for the Go tool
-│   └── tool/
-│       ├── main.go              # Manifest generator (Go)
-│       ├── go.mod
-│       └── go.sum
+│   ├── generate-manifests        # Wrapper for the Go tool
+│   ├── local-up.sh               # Local macOS apple/container cluster bootstrap
+│   └── tool/                     # Manifest generator & OIDC JWK utility (Go)
+├── tofu/                         # OpenTofu (GCP + GitHub)
 └── Makefile
 ```
 
-**Cluster Types:**
-- `talos` — Production 3-node Talos cluster
-- `kind` — Local development on laptop
+See [docs/wif.md](docs/wif.md) for GCP Workload Identity setup.
 
-**Environments:**
-- `homelab` — type: talos, [docs](clusters/envs/homelab/docs.md)
-- `local` — type: kind, [docs](clusters/envs/local/docs.md)
+**Cluster:** 3× Lenovo M75q Gen 2 (`sol`/`clu`/`ion`, `10.0.0.111–113`, VIP `10.0.0.115`), Talos `v1.14.9` / K8s `v1.37.4`, Cilium `1.20.6` (`10.0.0.150–200`, Gateway `10.0.0.153`), Rook-Ceph RBD/RGW, Pocket ID OIDC PKCE, ESO (GCP WIF), SPIRE/ghostunnel mTLS on VictoriaMetrics/Logs, internal-only via Tailscale.
+
+**Lifecycle:** `make rebuild` | `make smoke-test` | `make shutdown` | `make upgrade` | `make kubescape` | `./scripts/local-up.sh` (macOS `apple/container` dev cluster).
 
 **Manifest Generation:**
 ```sh
-./scripts/generate-manifests --type talos --app cilium
-./scripts/generate-manifests --all-types                    # All apps for all types
-./scripts/generate-manifests --type talos -u                # Update versions to latest
-./scripts/generate-manifests --check --type talos           # Version check only
-./scripts/generate-manifests --type talos --app cilium -f   # Force regenerate
-./scripts/generate-manifests --type talos --app cilium --diff  # Diff last two versions
-./scripts/generate-manifests -l                             # List available apps
+./scripts/generate-manifests --env homelab --app cilium
+./scripts/generate-manifests --all                           # All apps across all envs
+./scripts/generate-manifests --env homelab -u                # Update versions to latest
+./scripts/generate-manifests --check --env homelab           # Version check only
+./scripts/generate-manifests --env homelab --app cilium -f   # Force regenerate
+./scripts/generate-manifests --app cilium --diff             # Diff last two versions
+./scripts/generate-manifests --sync [--app cilium]           # Rebuild overlay kustomizations
+./scripts/generate-manifests -l                              # List available apps
 ```
 
 Generated components are committed to git for GitOps simplicity — ArgoCD scans `manifests/*/overlays/{env}/` and applies them via Kustomize.
 
 **Creating a New App:**
 1. Add source definition to `clusters/default_app_config.yaml`
-2. Add to `install_list` + set version in `clusters/types/{type}/app_config.yaml`
-3. Create Helm values at `manifests/{app}/values/default.yaml` (and `{type}.yaml` if needed)
-4. Run the generator
+2. Add to `install_list` + set version in `clusters/homelab/app_config.yaml`
+3. Create Helm values at `manifests/{app}/values/default.yaml` (if needed)
+4. Run `./scripts/generate-manifests --env homelab --app {app} -f`
