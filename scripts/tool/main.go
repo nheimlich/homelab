@@ -1035,6 +1035,7 @@ func processAndSlice(raw string, outDir string) {
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "# Source:") ||
 			strings.HasPrefix(trimmed, "# imagePullSecrets") ||
+			strings.HasPrefix(trimmed, "#   - name: my-registry-secret") ||
 			strings.Contains(trimmed, "helm.sh/chart:") ||
 			strings.Contains(trimmed, "app.kubernetes.io/managed-by:") ||
 			strings.Contains(trimmed, "heritage: Tiller") ||
@@ -1131,19 +1132,70 @@ func writeOverlayKustomization(ovlDir, compPath, appDir string) {
 			}
 		}
 	}
+	kPath := filepath.Join(ovlDir, "kustomization.yaml")
 	if len(patchPaths) > 0 {
 		sort.Strings(patchPaths)
+		prev := existingPatchBlocks(kPath)
 		buf.WriteString("patches:\n")
 		for _, p := range patchPaths {
-			buf.WriteString(fmt.Sprintf("  - path: %s\n", p))
+			if block, ok := prev[p]; ok {
+				buf.WriteString(block)
+			} else {
+				buf.WriteString(fmt.Sprintf("  - path: %s\n", p))
+			}
 		}
 	}
 
-	kPath := filepath.Join(ovlDir, "kustomization.yaml")
 	if data, err := os.ReadFile(kPath); err == nil && bytes.Equal(data, buf.Bytes()) {
 		return
 	}
 	os.WriteFile(kPath, buf.Bytes(), 0644)
+}
+
+func existingPatchBlocks(kPath string) map[string]string {
+	out := make(map[string]string)
+	data, err := os.ReadFile(kPath)
+	if err != nil {
+		return out
+	}
+	var root yaml.Node
+	if err := yaml.Unmarshal(data, &root); err != nil || len(root.Content) == 0 {
+		return out
+	}
+	m := root.Content[0]
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if m.Content[i].Value != "patches" || m.Content[i+1].Kind != yaml.SequenceNode {
+			continue
+		}
+		for _, item := range m.Content[i+1].Content {
+			if item.Kind != yaml.MappingNode {
+				continue
+			}
+			var p string
+			for j := 0; j+1 < len(item.Content); j += 2 {
+				if item.Content[j].Value == "path" {
+					p = item.Content[j+1].Value
+					break
+				}
+			}
+			if p == "" {
+				continue
+			}
+			var seq bytes.Buffer
+			enc := yaml.NewEncoder(&seq)
+			enc.SetIndent(2)
+			if err := enc.Encode(&yaml.Node{Kind: yaml.SequenceNode, Content: []*yaml.Node{item}}); err != nil {
+				continue
+			}
+			enc.Close()
+			var indented strings.Builder
+			for _, line := range strings.Split(strings.TrimSuffix(seq.String(), "\n"), "\n") {
+				indented.WriteString("  " + line + "\n")
+			}
+			out[p] = indented.String()
+		}
+	}
+	return out
 }
 
 // ensureGitkeep creates .gitkeep in dir if it has no YAML resources, and
