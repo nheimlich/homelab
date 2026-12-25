@@ -49,11 +49,6 @@ spec:
                 secretKeyRef:
                   key: api-key
                   name: cloudflare-secret
-            - name: CF_API_EMAIL
-              valueFrom:
-                secretKeyRef:
-                  key: email
-                  name: cloudflare-secret
           args:
             - --log-level=info
             - --log-format=text

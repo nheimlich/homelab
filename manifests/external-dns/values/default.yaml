@@ -9,11 +9,6 @@ env:
       secretKeyRef:
         name: cloudflare-secret
         key: api-key
-  - name: CF_API_EMAIL
-    valueFrom:
-      secretKeyRef:
-        name: cloudflare-secret
-        key: email
 domainFilters:
   - nhlabs.org
 provider:
