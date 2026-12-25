@@ -218,29 +218,3 @@ spec:
     name: kube-multus-ds
   updatePolicy:
     updateMode: "Off"
----
-apiVersion: autoscaling.k8s.io/v1
-kind: VerticalPodAutoscaler
-metadata:
-  name: rook-ceph-tools
-  namespace: rook-ceph
-spec:
-  targetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: rook-ceph-tools
-  updatePolicy:
-    updateMode: "Off"
----
-apiVersion: autoscaling.k8s.io/v1
-kind: VerticalPodAutoscaler
-metadata:
-  name: ceph-csi-controller-manager
-  namespace: rook-ceph
-spec:
-  targetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: ceph-csi-controller-manager
-  updatePolicy:
-    updateMode: "Off"
