@@ -151,6 +151,27 @@ resource "google_secret_manager_secret_version" "okd_pull_secret" {
   secret_data = file("${path.module}/../../secrets/okd-pull-secret.json")
 }
 
+resource "google_secret_manager_secret" "cosign_signing_key" {
+  project   = google_project.homelab.project_id
+  secret_id = "cosign-signing-key"
+
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "cosign_signing_key" {
+  secret      = google_secret_manager_secret.cosign_signing_key.id
+  secret_data = file("${path.module}/../../secrets/cosign-signing-key.json")
+}
+
+resource "google_secret_manager_secret_iam_binding" "cosign_signing_key_eso" {
+  project   = google_project.homelab.project_id
+  secret_id = google_secret_manager_secret.cosign_signing_key.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  members   = [local.eso_principal]
+}
+
 
 resource "google_monitoring_notification_channel" "budget_email" {
   project      = google_project.homelab.project_id
