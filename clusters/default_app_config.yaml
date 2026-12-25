@@ -49,13 +49,6 @@ apps:
     create_namespace: true
     github_repo: "kubernetes-sigs/gateway-api"
 
-  pipelines-as-code:
-    type: url
-    url: "https://github.com/openshift-pipelines/pipelines-as-code/releases/download/${VERSION}/release.k8s.yaml"
-    namespace: pipelines-as-code
-    create_namespace: true
-    github_repo: "openshift-pipelines/pipelines-as-code"
-
   tekton-pipelines:
     type: url
     url: "https://github.com/tektoncd/pipeline/releases/download/${VERSION}/release.yaml"

@@ -15,7 +15,6 @@ install_list:
     - multus
     - opentelemetry-collector
     - perses-operator
-    - pipelines-as-code
     - rook-ceph
     - rook-ceph-cluster
     - shared-gateway
@@ -45,7 +44,6 @@ versions:
     multus: v4.3.2
     opentelemetry-collector: 0.185.0
     perses-operator: 0.6.1
-    pipelines-as-code: v0.55.0
     rook-ceph: 1.21.5
     rook-ceph-cluster: 1.21.5
     shared-gateway: v1.7.1
