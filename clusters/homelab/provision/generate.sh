@@ -330,6 +330,28 @@ manifest: |-
               echo "Bootstrap complete!"
 EOF
     echo "Creating config for ${n} (${network}${i})..."
+    if [[ -n "${kubectl_oidc_client_id:-}" ]]; then
+      cat << OIDC_EOF >> configs/patches/"${n}".patch
+---
+apiVersion: v1alpha1
+kind: KubeAuthenticationConfig
+configuration:
+  apiVersion: apiserver.config.k8s.io/v1beta1
+  kind: AuthenticationConfiguration
+  jwt:
+    - issuer:
+        url: "https://id${suffix}"
+        audiences:
+          - "${kubectl_oidc_client_id}"
+      claimMappings:
+        username:
+          claim: email
+          prefix: "oidc:"
+        groups:
+          claim: groups
+          prefix: "oidc:"
+OIDC_EOF
+    fi
     talosctl machineconfig patch controlplane.yaml --patch @configs/patches/"${n}".patch --output configs/"${n}".yaml
   done
 }
