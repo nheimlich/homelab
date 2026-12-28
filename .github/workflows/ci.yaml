@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kustomize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: imranismail/setup-kustomize@v2
+      - name: Build homelab overlays
+        run: |
+          set -euo pipefail
+          for dir in manifests/*/overlays/homelab; do
+            echo "::group::${dir}"
+            kustomize build "${dir}" > /dev/null
+            echo "::endgroup::"
+          done
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run shellcheck
+        run: |
+          set -euo pipefail
+          find clusters scripts manifests/virtualmachines/scripts -type f -name '*.sh' -print0 \
+            | xargs -0 -r shellcheck --severity=error
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  trivy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@0.35.0
+        with:
+          scan-type: config
+          scan-ref: manifests
+          severity: CRITICAL,HIGH
+          exit-code: "0"
+
+  kubescape:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: imranismail/setup-kustomize@v2
+      - uses: kubescape/github-action@main
+        continue-on-error: true
+        with:
+          frameworks: nsa
+          files: manifests/*/overlays/homelab
