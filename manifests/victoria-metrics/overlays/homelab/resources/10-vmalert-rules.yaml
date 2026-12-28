@@ -51,3 +51,52 @@ data:
               severity: warning
             annotations:
               summary: "OTel collector {{ $labels.instance }} RSS exceeds 512Mi"
+          - alert: GarageUnhealthy
+            expr: max(cluster_healthy) < 1 or min(cluster_connected_nodes) < 3
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Garage cluster unhealthy or missing nodes (connected={{ $value }})"
+          - alert: GaragePartitionDegraded
+            expr: min(cluster_partitions_quorum) < max(cluster_partitions) or min(cluster_partitions_all_ok) < max(cluster_partitions)
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Garage partitions degraded ({{ $value }} ok)"
+          - alert: VeleroBackupFailed
+            expr: increase(velero_backup_failure_total[24h]) > 0 or increase(velero_backup_partial_failure_total[24h]) > 0
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Velero backup failure in schedule {{ $labels.schedule }}"
+          - alert: VeleroBackupStale
+            expr: (time() - max(velero_backup_last_successful_timestamp)) > 86400 * 2
+            for: 15m
+            labels:
+              severity: warning
+            annotations:
+              summary: "No successful Velero backup in over 48 hours"
+          - alert: ArgoCDAppOutOfSync
+            expr: argocd_app_info{sync_status="OutOfSync"} == 1
+            for: 15m
+            labels:
+              severity: warning
+            annotations:
+              summary: "ArgoCD application {{ $labels.name }} is OutOfSync"
+          - alert: ArgoCDAppDegraded
+            expr: argocd_app_info{health_status=~"Degraded|Missing"} == 1
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: "ArgoCD application {{ $labels.name }} is {{ $labels.health_status }}"
+          - alert: PocketIDDown
+            expr: kube_deployment_status_replicas_available{namespace="pocket-id",deployment="pocket-id"} < 1
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Pocket ID has no available replicas"
