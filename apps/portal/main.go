@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -111,7 +112,132 @@ type pageData struct {
 }
 
 type server struct {
-	client *http.Client
+	client   *http.Client
+	vmClient *http.Client
+	vmURL    string
+}
+
+type topoEdge struct {
+	Source  string  `json:"source"`
+	Target  string  `json:"target"`
+	Kind    string  `json:"kind"`
+	Rate    float64 `json:"rate"`
+	Dropped bool    `json:"dropped"`
+}
+
+type topoGraph struct {
+	Nodes     []string   `json:"nodes"`
+	Edges     []topoEdge `json:"edges"`
+	Source    string     `json:"source"`
+	UpdatedAt string     `json:"updated_at"`
+}
+
+type promResp struct {
+	Status string `json:"status"`
+	Data   struct {
+		Result []struct {
+			Metric map[string]string `json:"metric"`
+			Value  []any             `json:"value"`
+		} `json:"result"`
+	} `json:"data"`
+}
+
+func (s *server) vmQuery(ctx context.Context, expr string) ([]struct {
+	Metric map[string]string `json:"metric"`
+	Value  []any             `json:"value"`
+}, error) {
+	u := strings.TrimRight(s.vmURL, "/") + "/api/v1/query?query=" + url.QueryEscape(expr)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.vmClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("vm returned %s", resp.Status)
+	}
+	var out promResp
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	return out.Data.Result, nil
+}
+
+func parsePromVal(v []any) float64 {
+	if len(v) < 2 {
+		return 0
+	}
+	s, ok := v[1].(string)
+	if !ok {
+		return 0
+	}
+	f, _ := strconv.ParseFloat(s, 64)
+	return f
+}
+
+func (s *server) buildTopology(ctx context.Context, r *http.Request) topoGraph {
+	g := topoGraph{
+		Nodes:     []string{},
+		Edges:     []topoEdge{},
+		UpdatedAt: time.Now().UTC().Format("15:04:05 UTC"),
+	}
+	nodeSet := map[string]bool{}
+	addEdge := func(src, dst, kind string, rate float64, dropped bool) {
+		if src == "" || dst == "" || src == dst {
+			return
+		}
+		nodeSet[src] = true
+		nodeSet[dst] = true
+		g.Edges = append(g.Edges, topoEdge{
+			Source:  src,
+			Target:  dst,
+			Kind:    kind,
+			Rate:    rate,
+			Dropped: dropped,
+		})
+	}
+
+	if s.vmURL != "" {
+		if rows, err := s.vmQuery(ctx, `sum by (source, destination) (rate(hubble_http_requests_total[5m]))`); err == nil && len(rows) > 0 {
+			for _, row := range rows {
+				addEdge(row.Metric["source"], row.Metric["destination"], "http", parsePromVal(row.Value), false)
+			}
+			g.Source = "hubble-http"
+		}
+		if rows, err := s.vmQuery(ctx, `sum by (verdict, type, protocol) (rate(hubble_flows_processed_total{verdict="DROPPED"}[5m])) > 0`); err == nil && len(rows) > 0 {
+			for _, row := range rows {
+				addEdge("cluster", row.Metric["protocol"], "drop", parsePromVal(row.Value), true)
+			}
+		}
+	}
+
+	if len(g.Edges) == 0 {
+		if routes, err := s.listRoutes(ctx, r); err == nil {
+			for _, rt := range routes {
+				gw := rt.Gateway
+				if gw == "" {
+					gw = "gateway"
+				}
+				addEdge(gw, rt.Namespace, "route", 1, false)
+			}
+			g.Source = "httproutes"
+		}
+	}
+
+	for n := range nodeSet {
+		g.Nodes = append(g.Nodes, n)
+	}
+	sort.Strings(g.Nodes)
+	sort.Slice(g.Edges, func(i, j int) bool {
+		if g.Edges[i].Source != g.Edges[j].Source {
+			return g.Edges[i].Source < g.Edges[j].Source
+		}
+		return g.Edges[i].Target < g.Edges[j].Target
+	})
+	return g
 }
 
 func newK8sClient() (*http.Client, error) {
@@ -345,7 +471,8 @@ var pageTmpl = template.Must(template.New("index").Parse(`<!doctype html>
 <body>
   <header>
     <h1>Cluster Portal</h1>
-    <a class="api" href="/api/routes"><code>/api/routes</code></a>
+    <a class="api" href="/api/routes"><code>/api/routes</code></a> &middot;
+    <a class="api" href="/api/topology"><code>/api/topology</code></a>
   </header>
   <div class="sub">Live <code>HTTPRoute</code> discovery &middot; {{len .Routes}} service(s) &middot; {{.UpdatedAt}}</div>
   {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
@@ -365,6 +492,52 @@ var pageTmpl = template.Must(template.New("index").Parse(`<!doctype html>
       <p style="color:#8b949e;">No HTTPRoutes discovered yet.</p>
     {{end}}
   </div>
+  <h2 style="font-size:1rem;margin:2rem 0 0.6rem;">Service Topology <span id="topo-src" class="badge" style="margin-left:0.4rem;"></span></h2>
+  <div style="background:#161b22;border:1px solid #30363d;border-radius:10px;padding:0.75rem;">
+    <svg id="topo" viewBox="0 0 780 340" style="width:100%;height:auto;display:block;"></svg>
+  </div>
+  <script>
+    fetch('/api/topology').then(r => r.json()).then(g => {
+      const svg = document.getElementById('topo');
+      const src = document.getElementById('topo-src');
+      src.textContent = g.source || 'empty';
+      if (!g.nodes || g.nodes.length === 0) return;
+      const cx = 390, cy = 170, rx = 270, ry = 120;
+      const pos = {};
+      g.nodes.forEach((n, i) => {
+        const a = (2 * Math.PI * i) / g.nodes.length - Math.PI / 2;
+        pos[n] = { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) };
+      });
+      const mk = (tag, attrs) => {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+        return el;
+      };
+      const defs = mk('defs', {});
+      [['arr-ok', '#58a6ff'], ['arr-drop', '#f85149']].forEach(([id, c]) => {
+        const m = mk('marker', { id, viewBox: '0 0 10 10', refX: '10', refY: '5', markerWidth: '6', markerHeight: '6', orient: 'auto-start-reverse' });
+        m.appendChild(mk('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: c }));
+        defs.appendChild(m);
+      });
+      svg.appendChild(defs);
+      (g.edges || []).forEach(e => {
+        const s = pos[e.source], t = pos[e.target];
+        if (!s || !t) return;
+        const attrs = { x1: s.x, y1: s.y, x2: t.x, y2: t.y, stroke: e.dropped ? '#f85149' : '#58a6ff', 'stroke-width': e.dropped ? '2' : '1.5', 'stroke-opacity': '0.8', 'marker-end': e.dropped ? 'url(#arr-drop)' : 'url(#arr-ok)' };
+        if (e.dropped) attrs['stroke-dasharray'] = '5 4';
+        svg.appendChild(mk('line', attrs));
+      });
+      g.nodes.forEach(n => {
+        const p = pos[n];
+        const gr = mk('g', {});
+        gr.appendChild(mk('rect', { x: p.x - 62, y: p.y - 14, width: 124, height: 28, rx: 6, fill: '#21262d', stroke: '#30363d' }));
+        const tx = mk('text', { x: p.x, y: p.y + 4, 'text-anchor': 'middle', fill: '#e6edf3', 'font-size': '11', 'font-family': 'ui-monospace,SFMono-Regular,monospace' });
+        tx.textContent = n;
+        gr.appendChild(tx);
+        svg.appendChild(gr);
+      });
+    }).catch(() => {});
+  </script>
   <footer>
     <div>
       node <code>{{.NodeName}}</code> &middot;
@@ -382,13 +555,22 @@ func main() {
 	if err != nil {
 		log.Fatalf("init kubernetes client: %v", err)
 	}
-	s := &server{client: client}
+	vmURL := os.Getenv("VM_URL")
+	s := &server{
+		client:   client,
+		vmClient: &http.Client{Timeout: 3 * time.Second},
+		vmURL:    vmURL,
+	}
 	spiffeID := readSpiffeID()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
+	})
+	mux.HandleFunc("/api/topology", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(s.buildTopology(r.Context(), r))
 	})
 	mux.HandleFunc("/api/routes", func(w http.ResponseWriter, r *http.Request) {
 		routes, err := s.listRoutes(r.Context(), r)
