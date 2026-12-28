@@ -201,16 +201,11 @@ func (s *server) buildTopology(ctx context.Context, r *http.Request) topoGraph {
 	}
 
 	if s.vmURL != "" {
-		if rows, err := s.vmQuery(ctx, `sum by (source, destination) (rate(hubble_http_requests_total[5m]))`); err == nil && len(rows) > 0 {
+		if rows, err := s.vmQuery(ctx, `sum by (source, destination) (rate(hubble_http_requests_total[1h])) > 0`); err == nil && len(rows) > 0 {
 			for _, row := range rows {
 				addEdge(row.Metric["source"], row.Metric["destination"], "http", parsePromVal(row.Value), false)
 			}
 			g.Source = "hubble-http"
-		}
-		if rows, err := s.vmQuery(ctx, `sum by (verdict, type, protocol) (rate(hubble_flows_processed_total{verdict="DROPPED"}[5m])) > 0`); err == nil && len(rows) > 0 {
-			for _, row := range rows {
-				addEdge("cluster", row.Metric["protocol"], "drop", parsePromVal(row.Value), true)
-			}
 		}
 	}
 
