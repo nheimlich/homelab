@@ -49,10 +49,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Install kustomize
+        run: curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash && sudo mv kustomize /usr/local/bin/
+      - name: Render homelab overlays
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rendered
+          for dir in manifests/*/overlays/homelab; do
+            app="$(basename "$(dirname "$(dirname "${dir}")")")"
+            kustomize build "${dir}" > "/tmp/rendered/${app}.yaml"
+          done
       - uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: config
-          scan-ref: manifests
+          scan-ref: /tmp/rendered
           severity: CRITICAL,HIGH
           exit-code: "0"
 
@@ -60,8 +70,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Install kustomize
+        run: curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | bash && sudo mv kustomize /usr/local/bin/
+      - name: Render homelab overlays
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/rendered
+          for dir in manifests/*/overlays/homelab; do
+            app="$(basename "$(dirname "$(dirname "${dir}")")")"
+            kustomize build "${dir}" > "/tmp/rendered/${app}.yaml"
+          done
       - uses: kubescape/github-action@main
         continue-on-error: true
         with:
           frameworks: nsa
-          files: manifests/*/overlays/homelab
+          files: /tmp/rendered/*.yaml
