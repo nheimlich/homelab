@@ -4,7 +4,6 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 BACKUP_DIR="${REPO_ROOT}/tofu/.ic_state/homelab/pocket-id"
 ZIP_FILE="${BACKUP_DIR}/pocket-id.zip"
-KEY_FILE="${BACKUP_DIR}/encryption-key"
 NS="pocket-id"
 
 cmd="${1:-}"
@@ -14,20 +13,17 @@ case "${cmd}" in
     chmod 700 "${BACKUP_DIR}"
     umask 077
     kubectl -n "${NS}" exec deploy/pocket-id -- /app/pocket-id export --path - > "${ZIP_FILE}"
-    kubectl -n "${NS}" get secret pocket-id-secret -o jsonpath='{.data.ENCRYPTION_KEY}' | base64 -d > "${KEY_FILE}"
-    chmod 600 "${ZIP_FILE}" "${KEY_FILE}"
+    chmod 600 "${ZIP_FILE}"
     echo "Backed up Pocket ID state to ${BACKUP_DIR}"
     ;;
   restore)
-    if [[ ! -f "${ZIP_FILE}" || ! -f "${KEY_FILE}" ]]; then
+    if [[ ! -f "${ZIP_FILE}" ]]; then
       echo "No Pocket ID backup found in ${BACKUP_DIR}; skipping restore."
       exit 0
     fi
     echo "Waiting for ${NS} deployment and secret..."
     until kubectl -n "${NS}" get secret pocket-id-secret >/dev/null 2>&1; do sleep 5; done
     until kubectl -n "${NS}" get deploy pocket-id >/dev/null 2>&1; do sleep 5; done
-    key_b64=$(base64 < "${KEY_FILE}" | tr -d '\n')
-    printf '{"metadata":{"ownerReferences":null},"data":{"ENCRYPTION_KEY":"%s"}}\n' "${key_b64}" | kubectl -n "${NS}" patch secret pocket-id-secret --type=merge --patch-file /dev/stdin
     image="$(kubectl -n "${NS}" get deploy pocket-id -o jsonpath='{.spec.template.spec.containers[0].image}')"
     kubectl -n "${NS}" scale deploy/pocket-id --replicas=0
     kubectl -n "${NS}" delete pvc pocket-id-data --wait=true
