@@ -29,7 +29,7 @@ generate_configs() {
   additional_sans="$(IFS=,; echo "${sans[*]}")"
   talosctl gen config "${cluster_name}" --with-secrets secrets.yaml https://"${network}${lbvip}":6443 --force --additional-sans \
     "${additional_sans}" --with-docs=false \
-    --install-image "${image}" --kubernetes-version "${kubernetes_version}" --output-types controlplane -o controlplane.yaml
+    --install-image "${image}" --kubernetes-version "${kubernetes_version}" --talos-version "${image##*:}" --output-types controlplane -o controlplane.yaml
   for pair in "${stat_data[@]}"; do
     IFS=":" read -r n i <<< "${pair}"
     echo "Generating patch for ${n} (IP: ${network}${i})..."
@@ -97,7 +97,7 @@ kind: KubeletConfig
 image: "ghcr.io/siderolabs/kubelet:${kubernetes_version}"
 defaultRuntimeSeccompProfileEnabled: true
 config:
-  rotateServerCertificates: true
+  serverTLSBootstrap: true
 ---
 apiVersion: v1alpha1
 kind: UnattendedInstallConfig
@@ -310,6 +310,10 @@ manifest: |-
               kustomize build argocd/overlays/homelab | kubectl apply --server-side --force-conflicts -n argocd -f -
 
               cd /repo || exit 1
+
+              until kubectl get appproject -n argocd default > /dev/null 2>&1; do
+                sleep 5
+              done
 
               retry sh -c 'kubectl apply --server-side --force-conflicts -f clusters/homelab/applications.yaml'
 
