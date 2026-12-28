@@ -17,6 +17,8 @@ rules:
       - deuxfleurs.fr
       - tekton.dev
       - autoscaling.k8s.io
+      - kubevirt.io
+      - cdi.kubevirt.io
     resources: ["*"]
     verbs: ["get", "list", "watch"]
   - apiGroups: [""]
