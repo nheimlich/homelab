@@ -21,6 +21,8 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: perses
         - matchLabels:
+            io.kubernetes.pod.namespace: portal
+        - matchLabels:
             io.kubernetes.pod.namespace: victoria-metrics
       toPorts:
         - ports:

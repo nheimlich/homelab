@@ -16,6 +16,7 @@ spec:
             - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
             - --allow-uri=spiffe://nhlabs.org/ns/opentelemetry/sa/opentelemetry-collector
             - --allow-uri=spiffe://nhlabs.org/ns/perses/sa/perses-server
+            - --allow-uri=spiffe://nhlabs.org/ns/portal/sa/portal
             - --allow-uri=spiffe://nhlabs.org/ns/victoria-metrics/sa/default
           ports:
             - name: mtls
