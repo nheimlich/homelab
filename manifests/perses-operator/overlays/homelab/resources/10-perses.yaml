@@ -101,6 +101,12 @@ spec:
         key: dash-workloads.yaml
       - name: perses-provisioning
         key: dash-platform.yaml
+      - name: perses-provisioning
+        key: dash-garage.yaml
+      - name: perses-provisioning
+        key: dash-network.yaml
+      - name: perses-provisioning
+        key: dash-backups-db.yaml
   readinessProbe:
     initialDelaySeconds: 5
     periodSeconds: 10

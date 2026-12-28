@@ -1022,7 +1022,7 @@ stringData:
                         kind: PrometheusDatasource
                         name: victoriametrics
                       query: garage_local_disk_avail
-                      seriesNameFormat: '{{instance}}'
+                      seriesNameFormat: '{{k8s.pod.name}}'
         diskUsedPct:
           kind: Panel
           spec:
@@ -1044,7 +1044,7 @@ stringData:
                         kind: PrometheusDatasource
                         name: victoriametrics
                       query: 100 * (1 - garage_local_disk_avail / garage_local_disk_total)
-                      seriesNameFormat: '{{instance}}'
+                      seriesNameFormat: '{{k8s.pod.name}}'
         resyncQueue:
           kind: Panel
           spec:
@@ -1066,7 +1066,7 @@ stringData:
                         kind: PrometheusDatasource
                         name: victoriametrics
                       query: block_resync_queue_length
-                      seriesNameFormat: '{{instance}}'
+                      seriesNameFormat: '{{k8s.pod.name}}'
         rpcErrors:
           kind: Panel
           spec:
@@ -1087,8 +1087,8 @@ stringData:
                       datasource:
                         kind: PrometheusDatasource
                         name: victoriametrics
-                      query: sum by (instance) (rate(rpc_netapp_error_counter[5m]))
-                      seriesNameFormat: '{{instance}}'
+                      query: 'sum by ("k8s.pod.name") (rate(rpc_netapp_error_counter[5m]))'
+                      seriesNameFormat: '{{k8s.pod.name}}'
       layouts:
         - kind: Grid
           spec:
@@ -1152,3 +1152,499 @@ stringData:
                 height: 8
                 content:
                   $ref: "#/spec/panels/rpcErrors"
+  dash-network.yaml: |
+    kind: Dashboard
+    metadata:
+      name: network-hubble
+      project: perses
+    spec:
+      display:
+        name: Network & Hubble
+        description: Hubble flows, HTTP rates/latency, drops by reason, and lost events
+      duration: 1h
+      refreshInterval: 30s
+      variables: []
+      panels:
+        flowsRate:
+          kind: Panel
+          spec:
+            display:
+              name: Flows/s
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum(rate(hubble_flows_processed_total[5m]))
+        policyDenied:
+          kind: Panel
+          spec:
+            display:
+              name: Policy Denied (1h)
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: round(sum(increase(hubble_drop_total{reason="POLICY_DENIED"}[1h]))) or vector(0)
+        httpReqRate:
+          kind: Panel
+          spec:
+            display:
+              name: HTTP Req/s
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum(rate(hubble_http_requests_total[5m]))
+        lostEvents:
+          kind: Panel
+          spec:
+            display:
+              name: Lost Events (1h)
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: round(sum(increase(hubble_lost_events_total[1h]))) or vector(0)
+        httpByPair:
+          kind: Panel
+          spec:
+            display:
+              name: HTTP Rate by Namespace Pair
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum by (source, destination) (rate(hubble_http_requests_total{source!="",destination!=""}[5m]))
+                      seriesNameFormat: '{{source}} -> {{destination}}'
+        dropsByReason:
+          kind: Panel
+          spec:
+            display:
+              name: Drops/s by Reason
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum by (reason) (rate(hubble_drop_total[5m])) > 0
+                      seriesNameFormat: '{{reason}}'
+        httpP95:
+          kind: Panel
+          spec:
+            display:
+              name: HTTP Request Duration p95 (s)
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: histogram_quantile(0.95, sum by (le) (rate(hubble_http_request_duration_seconds_bucket[5m])))
+                      seriesNameFormat: p95
+        flowsByVerdict:
+          kind: Panel
+          spec:
+            display:
+              name: Flows/s by Verdict
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum by (verdict) (rate(hubble_flows_processed_total[5m]))
+                      seriesNameFormat: '{{verdict}}'
+      layouts:
+        - kind: Grid
+          spec:
+            display:
+              title: Summary
+              collapse:
+                open: true
+            items:
+              - x: 0
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/flowsRate"
+              - x: 6
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/httpReqRate"
+              - x: 12
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/policyDenied"
+              - x: 18
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/lostEvents"
+        - kind: Grid
+          spec:
+            display:
+              title: Traffic & Drops
+              collapse:
+                open: true
+            items:
+              - x: 0
+                y: 0
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/httpByPair"
+              - x: 12
+                y: 0
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/dropsByReason"
+              - x: 0
+                y: 8
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/httpP95"
+              - x: 12
+                y: 8
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/flowsByVerdict"
+  dash-backups-db.yaml: |
+    kind: Dashboard
+    metadata:
+      name: backups-postgres
+      project: perses
+    spec:
+      display:
+        name: Backups & Postgres
+        description: Velero BSL health, backup counts, and CloudNativePG metrics
+      duration: 1h
+      refreshInterval: 30s
+      variables: []
+      panels:
+        bslStatus:
+          kind: Panel
+          spec:
+            display:
+              name: Velero BSL Available
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: min(velero_backup_location_status_gauge)
+        backupsOk:
+          kind: Panel
+          spec:
+            display:
+              name: Velero Backups Succeeded
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum(velero_backup_success_total) or vector(0)
+        backupsFail:
+          kind: Panel
+          spec:
+            display:
+              name: Velero Backups Failed
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum(velero_backup_failure_total) or vector(0)
+        cnpgUp:
+          kind: Panel
+          spec:
+            display:
+              name: CNPG Collectors Up
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum(cnpg_collector_up) or vector(0)
+        dbSize:
+          kind: Panel
+          spec:
+            display:
+              name: Postgres Database Size
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: bytes
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: cnpg_pg_database_size_bytes
+                      seriesNameFormat: '{{k8s.pod.name}}/{{datname}}'
+        dbBackends:
+          kind: Panel
+          spec:
+            display:
+              name: Postgres Active Backends
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: cnpg_backends_total
+                      seriesNameFormat: '{{k8s.pod.name}}'
+        dbCacheHit:
+          kind: Panel
+          spec:
+            display:
+              name: Postgres Cache Hit Ratio %
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: percent
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: 100 * sum by ("k8s.pod.name") (rate(cnpg_cache_hits[5m])) / clamp_min(sum by ("k8s.pod.name") (rate(cnpg_cache_hits[5m]) + rate(cnpg_cache_miss[5m])), 1)
+                      seriesNameFormat: '{{k8s.pod.name}}'
+        walFailed:
+          kind: Panel
+          spec:
+            display:
+              name: WAL Archive Failures
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum by ("k8s.pod.name") (cnpg_pg_stat_archiver_failed_count)
+                      seriesNameFormat: '{{k8s.pod.name}}'
+      layouts:
+        - kind: Grid
+          spec:
+            display:
+              title: Status
+              collapse:
+                open: true
+            items:
+              - x: 0
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/bslStatus"
+              - x: 6
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/backupsOk"
+              - x: 12
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/backupsFail"
+              - x: 18
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/cnpgUp"
+        - kind: Grid
+          spec:
+            display:
+              title: Postgres & Backups
+              collapse:
+                open: true
+            items:
+              - x: 0
+                y: 0
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/dbSize"
+              - x: 12
+                y: 0
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/dbBackends"
+              - x: 0
+                y: 8
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/dbCacheHit"
+              - x: 12
+                y: 8
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/walFailed"

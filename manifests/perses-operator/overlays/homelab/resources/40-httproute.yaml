@@ -20,6 +20,17 @@ spec:
       namespace: shared-gateway
       sectionName: https
   rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            path:
+              type: ReplaceFullPath
+              replaceFullPath: /projects/perses
+            statusCode: 302
     - backendRefs:
         - group: ''
           kind: Service
