@@ -12,6 +12,11 @@ data:
     rpc_bind_addr = "[::]:3901"
     bootstrap_peers = []
 
+    [kubernetes_discovery]
+    namespace = "garage"
+    service_name = "garage"
+    skip_crd = true
+
     [s3_api]
     s3_region = "us-east-1"
     api_bind_addr = "[::]:3900"

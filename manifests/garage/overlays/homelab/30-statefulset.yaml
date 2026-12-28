@@ -17,7 +17,8 @@ spec:
       labels:
         app: garage
     spec:
-      automountServiceAccountToken: false
+      serviceAccountName: garage
+      automountServiceAccountToken: true
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -36,16 +37,16 @@ spec:
         - name: render-config
           image: docker.io/library/busybox:1.37.0
           env:
-            - name: POD_NAME
+            - name: POD_IP
               valueFrom:
                 fieldRef:
-                  fieldPath: metadata.name
+                  fieldPath: status.podIP
           command:
             - sh
             - -c
             - |
               {
-                printf 'rpc_public_addr = "%s.garage.garage.svc.cluster.local:3901"\n' "${POD_NAME}"
+                printf 'rpc_public_addr = "%s:3901"\n' "${POD_IP}"
                 cat /tpl/garage.toml
               } > /conf/garage.toml
           resources:
