@@ -1,11 +1,13 @@
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
 metadata:
   name: pocket-id-default-deny
   namespace: pocket-id
 spec:
-  endpointSelector: {}
-  ingress: []
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -23,4 +25,19 @@ spec:
       toPorts:
         - ports:
             - port: "1411"
+              protocol: TCP
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: ANY
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
               protocol: TCP
