@@ -78,7 +78,7 @@ hubble:
       - flow
       - port-distribution
       - icmp
-      - http
+      - http:sourceContext=namespace;destinationContext=namespace
     port: 9965
   ui:
     enabled: true

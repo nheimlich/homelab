@@ -220,7 +220,7 @@ data:
     flow
     port-distribution
     icmp
-    http
+    http:sourceContext=namespace;destinationContext=namespace
   hubble-network-policy-correlation-enabled: "true"
   # An additional address for Hubble server to listen to (e.g. ":4244").
   hubble-listen-address: ":4244"
