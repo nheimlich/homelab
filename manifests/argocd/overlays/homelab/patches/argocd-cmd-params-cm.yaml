@@ -4,6 +4,7 @@ kind: ConfigMap
 metadata:
   name: argocd-cmd-params-cm
 data:
+  controller.diff.server.side: "true"
   server.insecure: "true"
   server.enable.gzip: "true"
   reposerver.allow.oob.symlinks: "true"

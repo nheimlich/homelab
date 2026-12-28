@@ -100,5 +100,9 @@ name: cluster-bootstrap
   done
   kubectl -n zot rollout restart deploy/zot
   kubectl -n zot rollout status deploy/zot --timeout=120s
+  echo "Triggering initial portal build..."
+  until kubectl -n tekton-pipelines get cronjob portal-poller >/dev/null 2>&1; do sleep 5; done
+  kubectl -n tekton-pipelines create job --from=cronjob/portal-poller portal-poller-bootstrap --dry-run=client -o yaml | kubectl apply -f -
+  kubectl -n tekton-pipelines wait --for=condition=complete job/portal-poller-bootstrap --timeout=2m
 }
 bootstrap
