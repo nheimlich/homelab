@@ -50,7 +50,7 @@ versions:
     spire-crds: 0.6.1
     tekton-pipelines: v1.20.0
     velero: 12.2.6
-    victoria-logs: 0.13.15
+    victoria-logs: 0.13.16
     victoria-metrics: 0.54.0
     vpa: 5.2.3
-    zot: 0.2.2
+    zot: 0.2.3
