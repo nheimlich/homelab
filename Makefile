@@ -11,7 +11,7 @@ help:
 	# bootstrap: Bootstrap a Talos cluster
 	# reset: Reset Talos nodes
 	# rebuild: Reset, discover DHCP IPs, generate, bootstrap, and smoke-test
-	# smoke-test: Verify nodes, ArgoCD, WIF/ESO, Ceph, and HTTPS endpoints
+	# smoke-test: Verify nodes, ArgoCD, WIF/ESO, Garage, and HTTPS endpoints
 	# shutdown: Shutdown Talos nodes
 	# upgrade: Check available upgrades in current minor track (BUMP=1 for latest overall)
 	# generate-manifests: Generate K8s manifests for all environments
