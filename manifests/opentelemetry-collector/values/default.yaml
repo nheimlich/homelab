@@ -94,6 +94,22 @@ alternateConfig:
     prometheus:
       config:
         scrape_configs:
+          - job_name: hubble-metrics
+            scrape_interval: 30s
+            kubernetes_sd_configs:
+              - role: pod
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_pod_node_name]
+                action: keep
+                regex: "${env:OTEL_K8S_NODE_NAME}"
+              - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_container_name]
+                action: keep
+                regex: "kube-system;cilium-agent"
+              - source_labels: [__address__]
+                action: replace
+                regex: "([^:]+)(?::\\d+)?"
+                replacement: "$1:9965"
+                target_label: __address__
           - job_name: hubble-relay
             scrape_interval: 30s
             kubernetes_sd_configs:
