@@ -6,7 +6,7 @@ metadata:
     app.kubernetes.io/component: server
     app.kubernetes.io/instance: victoria-logs
     app.kubernetes.io/name: victoria-logs-single
-    app.kubernetes.io/version: v1.53.0
+    app.kubernetes.io/version: v1.57.0
   name: victoria-logs-victoria-logs-single-server
   namespace: victoria-logs
 spec:
