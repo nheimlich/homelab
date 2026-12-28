@@ -904,3 +904,251 @@ stringData:
                 height: 8
                 content:
                   $ref: "#/spec/panels/argoApiRate"
+  dash-garage.yaml: |
+    kind: Dashboard
+    metadata:
+      name: garage
+      project: perses
+    spec:
+      display:
+        name: Garage Object Storage
+        description: Garage cluster health, quorum, capacity, resync queue, and RPC errors
+      duration: 1h
+      refreshInterval: 30s
+      variables: []
+      panels:
+        clusterHealthy:
+          kind: Panel
+          spec:
+            display:
+              name: Cluster Healthy
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: max(cluster_healthy)
+        connectedNodes:
+          kind: Panel
+          spec:
+            display:
+              name: Connected Nodes
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: max(cluster_connected_nodes)
+        partitionsQuorum:
+          kind: Panel
+          spec:
+            display:
+              name: Partitions Quorum
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: min(cluster_partitions_quorum)
+        partitionsAllOk:
+          kind: Panel
+          spec:
+            display:
+              name: Partitions All OK
+            plugin:
+              kind: StatChart
+              spec:
+                calculation: last-number
+                format:
+                  unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: min(cluster_partitions_all_ok)
+        diskAvail:
+          kind: Panel
+          spec:
+            display:
+              name: Local Disk Available
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: bytes
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: garage_local_disk_avail
+                      seriesNameFormat: '{{instance}}'
+        diskUsedPct:
+          kind: Panel
+          spec:
+            display:
+              name: Local Disk Used %
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: percent
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: 100 * (1 - garage_local_disk_avail / garage_local_disk_total)
+                      seriesNameFormat: '{{instance}}'
+        resyncQueue:
+          kind: Panel
+          spec:
+            display:
+              name: Block Resync Queue
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: block_resync_queue_length
+                      seriesNameFormat: '{{instance}}'
+        rpcErrors:
+          kind: Panel
+          spec:
+            display:
+              name: RPC Error Rate
+            plugin:
+              kind: TimeSeriesChart
+              spec:
+                yAxis:
+                  format:
+                    unit: decimal
+            queries:
+              - kind: TimeSeriesQuery
+                spec:
+                  plugin:
+                    kind: PrometheusTimeSeriesQuery
+                    spec:
+                      datasource:
+                        kind: PrometheusDatasource
+                        name: victoriametrics
+                      query: sum by (instance) (rate(rpc_netapp_error_counter[5m]))
+                      seriesNameFormat: '{{instance}}'
+      layouts:
+        - kind: Grid
+          spec:
+            display:
+              title: Status
+              collapse:
+                open: true
+            items:
+              - x: 0
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/clusterHealthy"
+              - x: 6
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/connectedNodes"
+              - x: 12
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/partitionsQuorum"
+              - x: 18
+                y: 0
+                width: 6
+                height: 4
+                content:
+                  $ref: "#/spec/panels/partitionsAllOk"
+        - kind: Grid
+          spec:
+            display:
+              title: Storage & Sync
+              collapse:
+                open: true
+            items:
+              - x: 0
+                y: 0
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/diskAvail"
+              - x: 12
+                y: 0
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/diskUsedPct"
+              - x: 0
+                y: 8
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/resyncQueue"
+              - x: 12
+                y: 8
+                width: 12
+                height: 8
+                content:
+                  $ref: "#/spec/panels/rpcErrors"
