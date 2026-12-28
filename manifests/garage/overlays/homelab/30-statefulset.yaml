@@ -86,11 +86,6 @@ spec:
                 secretKeyRef:
                   name: garage-secrets
                   key: admin-token
-            - name: GARAGE_METRICS_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: garage-secrets
-                  key: metrics-token
           ports:
             - name: s3
               containerPort: 3900
