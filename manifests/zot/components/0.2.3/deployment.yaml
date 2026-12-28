@@ -7,7 +7,7 @@ metadata:
   labels:
     app.kubernetes.io/name: zot
     app.kubernetes.io/instance: zot
-    app.kubernetes.io/version: "v2.1.22"
+    app.kubernetes.io/version: "v2.1.24"
 spec:
   replicas: 1
   strategy:
@@ -19,18 +19,15 @@ spec:
   template:
     metadata:
       annotations:
+        checksum/configFiles: 81a23a44b04801bdae13b0d85d93c73e3219dba4b0bc977f3631f4e70331f129
       labels:
         app.kubernetes.io/name: zot
         app.kubernetes.io/instance: zot
     spec:
       serviceAccountName: zot
-      securityContext:
-        null
       containers:
         - name: zot
-          securityContext:
-            null
-          image: "ghcr.io/project-zot/zot:v2.1.22"
+          image: "ghcr.io/project-zot/zot:v2.1.24"
           imagePullPolicy: IfNotPresent
           env:
             null
@@ -41,16 +38,18 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /var/lib/registry
+            - mountPath: '/etc/zot'
+              name: zot-config
           livenessProbe:
             initialDelaySeconds: 5
             httpGet:
-              path: /livez
+              path: "/livez"
               port: 5000
               scheme: HTTP
           readinessProbe:
             initialDelaySeconds: 5
             httpGet:
-              path: /readyz
+              path: "/readyz"
               port: 5000
               scheme: HTTP
           startupProbe:
@@ -61,9 +60,12 @@ spec:
               path: /startupz
               port: 5000
               scheme: HTTP
-          resources:
-            null
       volumes:
         - name: data
           emptyDir: {}
+        - name: zot-config
+          projected:
+            sources:
+              - configMap:
+                  name: zot-config
       dnsPolicy: ClusterFirst
