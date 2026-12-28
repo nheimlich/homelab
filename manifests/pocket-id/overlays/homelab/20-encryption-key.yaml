@@ -18,10 +18,10 @@ metadata:
   name: pocket-id-secret
   namespace: pocket-id
 spec:
-  refreshInterval: "0"
+  refreshPolicy: CreatedOnce
   target:
     name: pocket-id-secret
-    creationPolicy: Owner
+    creationPolicy: Orphan
     deletionPolicy: Retain
   dataFrom:
     - sourceRef:
