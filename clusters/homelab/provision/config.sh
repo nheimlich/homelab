@@ -13,6 +13,7 @@ cluster_name="k8s.nhlabs.local"
 kubernetes_version="v1.37.4"
 gcp_project_id="homelab-a70a4db3c74cf8cd"
 oidc_issuer="https://nhlabs.org/oidc"
+kubectl_oidc_client_id="9e10002e-ef66-495a-a866-3a13d55a5cf6"
 wif_audience="//iam.googleapis.com/projects/285407169922/locations/global/workloadIdentityPools/homelab/providers/k8s-oidc"
 
 : "${stat_data:?Error: stat_data is not set}"
