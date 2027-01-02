@@ -7,6 +7,14 @@ tofu/terraform.tfstate*
 tofu/.ic_state/*
 
 !tofu/.ic_state
+*.tfstate*
+*.key
+*.pem
+*.p12
+*.prev
+*.prev.*
+*.kubeconfig
+.DS_Store
 
 clusters/homelab/provision/configs/*
 clusters/homelab/provision/secrets.yaml
