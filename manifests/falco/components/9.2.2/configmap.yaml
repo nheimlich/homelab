@@ -145,7 +145,7 @@ data:
     syscall_event_timeouts:
       max_consecutives: 1000
     syslog_output:
-      enabled: true
+      enabled: false
     time_format_iso_8601: false
     watch_config_files: true
     webserver:

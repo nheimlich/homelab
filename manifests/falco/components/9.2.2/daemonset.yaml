@@ -20,7 +20,7 @@ spec:
         app.kubernetes.io/name: falco
         app.kubernetes.io/instance: falco
       annotations:
-        checksum/config: b22f6f3c160f080b357d1c7763743df9673c04b2f71a8e1d01b87f76fe327e5c
+        checksum/config: 667b8582d2a1fca530ffb70542b495a8d98273e173bf1e5278e7bef694fc1492
         checksum/rules: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
         checksum/certs: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
         container.apparmor.security.beta.kubernetes.io/falco: unconfined

@@ -16,6 +16,8 @@ falco:
   json_include_output_property: true
   json_include_output_fields_property: true
   priority: notice
+  syslog_output:
+    enabled: false
 
 falcosidekick:
   enabled: false
