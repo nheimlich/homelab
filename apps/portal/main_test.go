@@ -44,3 +44,29 @@ func TestParsePromVal(t *testing.T) {
 		t.Errorf("non-string got %v, want 0", got)
 	}
 }
+
+func TestFirstBackendRef(t *testing.T) {
+	var rt httpRoute
+	rt.Metadata.Namespace = "perses"
+	rt.Spec.Rules = make([]struct {
+		BackendRefs []struct {
+			Name      string `json:"name"`
+			Namespace string `json:"namespace"`
+		} `json:"backendRefs"`
+		Matches []struct {
+			Path struct {
+				Value string `json:"value"`
+			} `json:"path"`
+		} `json:"matches"`
+	}, 2)
+	// First rule is a redirect with no backendRefs; second rule has the backend.
+	rt.Spec.Rules[1].BackendRefs = append(rt.Spec.Rules[1].BackendRefs, struct {
+		Name      string `json:"name"`
+		Namespace string `json:"namespace"`
+	}{Name: "perses"})
+
+	ns, name := firstBackendRef(rt)
+	if ns != "perses" || name != "perses" {
+		t.Errorf("got (%q, %q), want (perses, perses)", ns, name)
+	}
+}

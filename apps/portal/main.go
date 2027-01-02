@@ -376,6 +376,19 @@ func (s *server) healthByService(ctx context.Context) map[string]string {
 	return res
 }
 
+func firstBackendRef(rt httpRoute) (ns, name string) {
+	ns = rt.Metadata.Namespace
+	for _, rule := range rt.Spec.Rules {
+		if len(rule.BackendRefs) > 0 && rule.BackendRefs[0].Name != "" {
+			if rule.BackendRefs[0].Namespace != "" {
+				ns = rule.BackendRefs[0].Namespace
+			}
+			return ns, rule.BackendRefs[0].Name
+		}
+	}
+	return ns, ""
+}
+
 func classifyHealth(total, ready int) string {
 	switch {
 	case total == 0 || ready == 0:
@@ -430,19 +443,10 @@ func (s *server) listRoutes(ctx context.Context, r *http.Request) ([]routeCard, 
 		}
 
 		path := "/"
-		svcName := ""
-		svcNS := rt.Metadata.Namespace
-		if len(rt.Spec.Rules) > 0 {
-			if len(rt.Spec.Rules[0].Matches) > 0 && rt.Spec.Rules[0].Matches[0].Path.Value != "" {
-				path = rt.Spec.Rules[0].Matches[0].Path.Value
-			}
-			if len(rt.Spec.Rules[0].BackendRefs) > 0 {
-				svcName = rt.Spec.Rules[0].BackendRefs[0].Name
-				if rt.Spec.Rules[0].BackendRefs[0].Namespace != "" {
-					svcNS = rt.Spec.Rules[0].BackendRefs[0].Namespace
-				}
-			}
+		if len(rt.Spec.Rules) > 0 && len(rt.Spec.Rules[0].Matches) > 0 && rt.Spec.Rules[0].Matches[0].Path.Value != "" {
+			path = rt.Spec.Rules[0].Matches[0].Path.Value
 		}
+		svcNS, svcName := firstBackendRef(rt)
 
 		health := "unknown"
 		if svcNS != "" && svcName != "" {
