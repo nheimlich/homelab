@@ -81,7 +81,7 @@ data:
         - sources:
           - from: connection
       memory_limiter:
-        check_interval: 5s
+        check_interval: 1s
         limit_percentage: 80
         spike_limit_percentage: 25
       resource/node:
@@ -417,6 +417,266 @@ data:
             - action: replace
               regex: ([^:]+)(?::\d+)?
               replacement: $1:9090
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: zot
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: zot;zot
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:5000
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: spegel
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: spegel;registry
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:9090
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: external-dns
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: external-dns;external-dns
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:7979
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: external-secrets
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: external-secrets;(external-secrets|cert-controller|webhook)
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:8080
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: kyverno
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: kyverno;(kyverno|controller)
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:8000
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: falco
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: falco;falco
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:8765
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: spire
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: spire-system;(spire-server|spire-agent)
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:9988
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: spire-controller-manager
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: spire-system;spire-controller-manager
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:8082
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: velero-node-agent
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: velero;node-agent
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:8085
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: vpa-recommender
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: vpa;recommender
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:8942
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: cilium-agent
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: kube-system;cilium-agent
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:9962
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: cilium-operator
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: kube-system;cilium-operator
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:9963
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: cilium-envoy
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: kube-system;cilium-envoy
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:9964
               source_labels:
               - __address__
               target_label: __address__
