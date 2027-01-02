@@ -54,5 +54,5 @@ versions:
     velero: 12.2.6
     victoria-logs: 0.13.16
     victoria-metrics: 0.54.0
-    vpa: 5.2.3
+    vpa: 0.18.0
     zot: 0.2.3
