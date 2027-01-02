@@ -8,7 +8,39 @@ configFiles:
         "address": "0.0.0.0",
         "port": "5000",
         "readTimeout": "60s",
-        "writeTimeout": "60s"
+        "writeTimeout": "60s",
+        "auth": {
+          "bearer": {
+            "realm": "https://zot.nhlabs.org/zot/auth/token",
+            "service": "zot.nhlabs.org",
+            "oidc": [
+              {
+                "issuer": "https://nhlabs.org/oidc",
+                "audiences": ["https://zot.nhlabs.org"],
+                "claimMapping": {
+                  "username": "claims.sub"
+                }
+              }
+            ]
+          }
+        },
+        "accessControl": {
+          "repositories": {
+            "**": {
+              "anonymousPolicy": ["read"],
+              "policies": [
+                {
+                  "users": ["system:serviceaccount:tekton-pipelines:portal-builder"],
+                  "actions": ["read", "create", "update", "delete"]
+                }
+              ]
+            }
+          },
+          "adminPolicy": {
+            "users": ["system:serviceaccount:zot:zot-admin"],
+            "actions": ["read", "create", "update", "delete"]
+          }
+        }
       },
       "log": { "level": "info" },
       "extensions": {
