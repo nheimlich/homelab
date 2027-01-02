@@ -15,6 +15,11 @@ spec:
   isCA: true
   commonName: "hubble-ca.cilium.io"
   secretName: hubble-ca-secret
+  duration: 87600h
+  renewBefore: 8760h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
   issuerRef:
     name: hubble-bootstrap-issuer
     kind: Issuer
