@@ -1,3 +1,4 @@
+# Note: All policies in this file currently enforce validationActions: [Deny].
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:
@@ -22,6 +23,7 @@ spec:
     - expression: "object.spec.containers.all(c, has(c.securityContext) && has(c.securityContext.capabilities) && has(c.securityContext.capabilities.drop) && 'ALL' in c.securityContext.capabilities.drop)"
       message: "Containers should drop ALL Linux capabilities."
 ---
+# Note: All policies in this file currently enforce validationActions: [Deny].
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:
@@ -46,6 +48,7 @@ spec:
     - expression: "object.spec.containers.all(c, has(c.securityContext) && has(c.securityContext.readOnlyRootFilesystem) && c.securityContext.readOnlyRootFilesystem == true)"
       message: "Containers should set securityContext.readOnlyRootFilesystem to true."
 ---
+# Note: All policies in this file currently enforce validationActions: [Deny].
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:

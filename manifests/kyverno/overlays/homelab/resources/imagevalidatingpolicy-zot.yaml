@@ -9,7 +9,7 @@ spec:
     resourceRules:
       - apiGroups: [""]
         apiVersions: ["v1"]
-        operations: ["CREATE"]
+        operations: ["CREATE", "UPDATE"]
         resources: ["pods"]
   matchImageReferences:
     - glob: "zot.nhlabs.org/*"
@@ -27,5 +27,5 @@ spec:
           insecureIgnoreSCT: true
   validations:
     - expression: >-
-        images.containers.map(image, verifyImageSignatures(image, [attestors.homelabCosign])).all(e, e > 0)
+        (images.containers + images.initContainers).map(image, verifyImageSignatures(image, [attestors.homelabCosign])).all(e, e > 0)
       message: "Images from zot.nhlabs.org must be signed with the homelab cosign key."
