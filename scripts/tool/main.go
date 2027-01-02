@@ -949,12 +949,12 @@ func ensureDocNamespace(doc, ns string) string {
 		if strings.HasPrefix(trimmed, "kind:") && kind == "" {
 			kind = strings.TrimSpace(strings.TrimPrefix(trimmed, "kind:"))
 		}
-		if trimmed == "metadata:" {
+		if line == "metadata:" {
 			inMetadata = true
 			continue
 		}
 		if inMetadata {
-			if strings.HasPrefix(trimmed, "namespace:") {
+			if strings.HasPrefix(trimmed, "namespace:") && (strings.HasPrefix(line, "  ") || strings.HasPrefix(line, "\t")) {
 				hasNS = true
 				break
 			}
@@ -967,10 +967,12 @@ func ensureDocNamespace(doc, ns string) string {
 		return doc
 	}
 	var out []string
+	injected := false
 	for _, line := range lines {
 		out = append(out, line)
-		if strings.TrimSpace(line) == "metadata:" {
+		if !injected && line == "metadata:" {
 			out = append(out, "  namespace: "+ns)
+			injected = true
 		}
 	}
 	return strings.Join(out, "\n")
