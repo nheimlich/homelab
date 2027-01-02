@@ -9,7 +9,7 @@
       "description": "Helm chart versions pinned in the versions: map of clusters/*/app_config.yaml (app key == chart name)",
       "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
       "matchStrings": [
-        "(?m)^\\s{4}(?<depName>external-dns|external-secrets|kube-state-metrics|kyverno|opentelemetry-collector|perses-operator|spire-crds|spire|velero|vpa|zot): (?<currentValue>[^\\s#]+)\\s*$"
+        "(?m)^\\s{4}(?<depName>external-dns|external-secrets|kube-state-metrics|kyverno|opentelemetry-collector|opentelemetry-ebpf-instrumentation|perses-operator|spire-crds|spire|zot): (?<currentValue>[^\\s#]+)\\s*$"
       ],
       "datasourceTemplate": "helm",
       "registryUrls": [
@@ -17,14 +17,45 @@
         "https://kubernetes-sigs.github.io/external-dns/",
         "https://open-telemetry.github.io/opentelemetry-helm-charts",
         "https://perses.github.io/helm-charts",
-        "https://victoriametrics.github.io/helm-charts",
         "https://prometheus-community.github.io/helm-charts",
         "https://kyverno.github.io/kyverno/",
         "https://spiffe.github.io/helm-charts-hardened/",
-        "https://vmware-tanzu.github.io/helm-charts",
-        "https://zotregistry.dev/helm-charts/",
-        "https://charts.fairwinds.com/stable"
+        "https://zotregistry.dev/helm-charts/"
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "falco Helm chart (https://falcosecurity.github.io/charts)",
+      "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
+      "matchStrings": [
+        "(?m)^\\s{4}falco: (?<currentValue>[^\\s#]+)\\s*$"
+      ],
+      "depNameTemplate": "falco",
+      "datasourceTemplate": "helm",
+      "registryUrls": ["https://falcosecurity.github.io/charts"]
+    },
+    {
+      "customType": "regex",
+      "description": "velero Helm chart (https://velero-io.github.io/helm-chart/)",
+      "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
+      "matchStrings": [
+        "(?m)^\\s{4}velero: (?<currentValue>[^\\s#]+)\\s*$"
+      ],
+      "depNameTemplate": "velero",
+      "datasourceTemplate": "helm",
+      "registryUrls": ["https://velero-io.github.io/helm-chart/"]
+    },
+    {
+      "customType": "regex",
+      "description": "vpa: the app key differs from the upstream chart name (vertical-pod-autoscaler)",
+      "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
+      "matchStrings": [
+        "(?m)^\\s{4}vpa: (?<currentValue>[^\\s#]+)\\s*$"
+      ],
+      "depNameTemplate": "vpa",
+      "packageNameTemplate": "vertical-pod-autoscaler",
+      "datasourceTemplate": "helm",
+      "registryUrls": ["https://kubernetes.github.io/autoscaler"]
     },
     {
       "customType": "regex",
@@ -160,16 +191,6 @@
         "(?m)^\\s{4}multus: (?<currentValue>[^\\s#]+)\\s*$"
       ],
       "depNameTemplate": "k8snetworkplumbingwg/multus-cni",
-      "datasourceTemplate": "github-tags"
-    },
-    {
-      "customType": "regex",
-      "description": "pipelines-as-code URL component version (openshift-pipelines/pipelines-as-code)",
-      "fileMatch": ["^clusters/.*/app_config\\.yaml$"],
-      "matchStrings": [
-        "(?m)^\\s{4}pipelines-as-code: (?<currentValue>[^\\s#]+)\\s*$"
-      ],
-      "depNameTemplate": "openshift-pipelines/pipelines-as-code",
       "datasourceTemplate": "github-tags"
     },
     {
