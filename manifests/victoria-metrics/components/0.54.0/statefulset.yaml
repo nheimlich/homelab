@@ -42,6 +42,7 @@ spec:
             - --envflag.prefix=VM_
             - --httpListenAddr=:8428
             - --loggerFormat=json
+            - --maxLabelsPerTimeseries=80
             - --retentionPeriod=30d
             - --storageDataPath=/storage
           ports:

@@ -1,5 +1,7 @@
 server:
   retentionPeriod: "30d"
+  extraArgs:
+    maxLabelsPerTimeseries: 80
   persistentVolume:
     enabled: true
     storageClassName: local-path
