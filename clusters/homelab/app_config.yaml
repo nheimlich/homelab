@@ -6,6 +6,7 @@ install_list:
     - cnpg
     - external-dns
     - external-secrets
+    - falco
     - kube-state-metrics
     - kubelet-serving
     - kubevirt
@@ -34,6 +35,7 @@ versions:
     cnpg: 0.30.0
     external-dns: 1.24.0
     external-secrets: 3.0.0
+    falco: 9.2.2
     kube-state-metrics: 9.2.0
     kubelet-serving: v0.12.1
     kubevirt: v1.10.0

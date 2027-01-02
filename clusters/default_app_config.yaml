@@ -213,3 +213,11 @@ apps:
     chart: cloudnative-pg
     namespace: cnpg-system
     create_namespace: true
+
+  falco:
+    type: helm
+    repo_name: falcosecurity
+    repo_url: "https://falcosecurity.github.io/charts"
+    chart: falco
+    namespace: falco
+    create_namespace: true
