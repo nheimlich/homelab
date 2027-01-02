@@ -7,14 +7,14 @@ metadata:
   labels:
     app.kubernetes.io/name: opentelemetry-collector
     app.kubernetes.io/instance: opentelemetry-collector
-    app.kubernetes.io/version: "0.163.2"
+    app.kubernetes.io/version: "0.167.0"
     app.kubernetes.io/part-of: opentelemetry-collector
     app.kubernetes.io/component: agent-collector
 data:
   relay: |
     exporters:
       otlp_http/victorialogs:
-        endpoint: http://victoria-logs-victoria-logs-single-server.victoria-logs.svc.cluster.local:9428/insert/opentelemetry
+        endpoint: http://127.0.0.1:9428/insert/opentelemetry
         retry_on_failure:
           enabled: true
           initial_interval: 5s
@@ -23,7 +23,7 @@ data:
         tls:
           insecure: true
       otlp_http/victoriametrics:
-        endpoint: http://victoria-metrics-victoria-metrics-single-server.victoria-metrics.svc.cluster.local:8428/opentelemetry
+        endpoint: http://127.0.0.1:8428/opentelemetry
         tls:
           insecure: true
     extensions:
@@ -59,8 +59,9 @@ data:
           - k8s.cronjob.name
           - k8s.statefulset.name
           - k8s.statefulset.uid
-          - container.image.tag
+          - container.image.tags
           - container.image.name
+          - container.id
           - k8s.cluster.uid
           - service.namespace
           - service.name
@@ -83,6 +84,11 @@ data:
         check_interval: 5s
         limit_percentage: 80
         spike_limit_percentage: 25
+      resource/node:
+        attributes:
+        - action: insert
+          key: k8s.node.name
+          value: ${env:OTEL_K8S_NODE_NAME}
     receivers:
       file_log:
         exclude:
@@ -99,7 +105,50 @@ data:
           enabled: true
         start_at: end
         storage: file_storage
-      hostmetrics:
+      file_log/audit:
+        include:
+        - /hostfs/var/log/audit/kube/kube-apiserver.log
+        include_file_path: true
+        operators:
+        - id: audit_json
+          on_error: drop
+          type: json_parser
+        - expr: attributes.requestURI matches "^/(readyz|livez|healthz|metrics)(\\?|$)"
+            or (attributes.objectRef?.resource == "leases" and (attributes.responseStatus?.code
+            ?? 0) < 400) or (attributes.verb in ["get", "list", "watch"] and (attributes.responseStatus?.code
+            ?? 0) < 400 and not (attributes.objectRef?.subresource in ["exec", "attach",
+            "portforward"]))
+          type: filter
+        - field: attributes.log_source
+          type: add
+          value: kube-apiserver-audit
+        start_at: end
+        storage: file_storage
+      file_log/talos:
+        include:
+        - /hostfs/var/log/kernel.log
+        - /hostfs/var/log/machined.log
+        - /hostfs/var/log/kubelet.log
+        - /hostfs/var/log/containerd.log
+        - /hostfs/var/log/etcd.log
+        - /hostfs/var/log/apid.log
+        - /hostfs/var/log/auditd.log
+        - /hostfs/var/log/trustd.log
+        - /hostfs/var/log/controller-runtime.log
+        include_file_name: true
+        include_file_path: true
+        operators:
+        - expr: body contains "OK [/machine.MachineService/SystemStat]" or body contains
+            "OK [/machine.MachineService/Processes]" or body contains "OK [/machine.MachineService/ServiceList]"
+            or body contains "OK [/machine.MachineService/Memory]" or body contains "OK
+            [/machine.MachineService/CPUInfo]"
+          type: filter
+        - field: attributes.log_source
+          type: add
+          value: talos
+        start_at: end
+        storage: file_storage
+      host_metrics:
         collection_interval: 10s
         root_path: /hostfs
         scrapers:
@@ -145,17 +194,41 @@ data:
           load: null
           memory: null
           network: null
-      kubeletstats:
+      kubelet_stats:
         auth_type: serviceAccount
         collection_interval: 20s
         endpoint: ${env:K8S_NODE_IP}:10250
       prometheus:
         config:
           scrape_configs:
+          - job_name: hubble-metrics
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: kube-system;cilium-agent
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:9965
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
           - job_name: hubble-relay
             kubernetes_sd_configs:
             - role: pod
             relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
             - action: keep
               regex: kube-system;hubble-relay
               source_labels:
@@ -173,7 +246,11 @@ data:
             - role: pod
             relabel_configs:
             - action: keep
-              regex: cert-manager;(cert-manager|cert-manager-webhook|cert-manager-cainjector)
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: cert-manager;(cert-manager-controller|cert-manager-webhook|cert-manager-cainjector)
               source_labels:
               - __meta_kubernetes_namespace
               - __meta_kubernetes_pod_container_name
@@ -188,6 +265,10 @@ data:
             kubernetes_sd_configs:
             - role: pod
             relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
             - action: keep
               regex: argocd;argocd-server
               source_labels:
@@ -205,6 +286,10 @@ data:
             - role: pod
             relabel_configs:
             - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
               regex: argocd;argocd-application-controller
               source_labels:
               - __meta_kubernetes_namespace
@@ -220,6 +305,10 @@ data:
             kubernetes_sd_configs:
             - role: pod
             relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
             - action: keep
               regex: kube-state-metrics;kube-state-metrics
               source_labels:
@@ -237,6 +326,10 @@ data:
             - role: pod
             relabel_configs:
             - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
               regex: opentelemetry;opentelemetry-collector
               source_labels:
               - __meta_kubernetes_namespace
@@ -244,6 +337,86 @@ data:
             - action: replace
               regex: ([^:]+)(?::\d+)?
               replacement: $1:8888
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: cnpg
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: database;postgres
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:9187
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: garage
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: garage;garage
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:3903
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: velero
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: velero;velero
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:8085
+              source_labels:
+              - __address__
+              target_label: __address__
+            scrape_interval: 30s
+          - job_name: obi
+            kubernetes_sd_configs:
+            - role: pod
+            relabel_configs:
+            - action: keep
+              regex: ${env:OTEL_K8S_NODE_NAME}
+              source_labels:
+              - __meta_kubernetes_pod_node_name
+            - action: keep
+              regex: opentelemetry;ebpf-instrument
+              source_labels:
+              - __meta_kubernetes_namespace
+              - __meta_kubernetes_pod_container_name
+            - action: replace
+              regex: ([^:]+)(?::\d+)?
+              replacement: $1:9090
               source_labels:
               - __address__
               target_label: __address__
@@ -259,21 +432,25 @@ data:
           processors:
           - k8s_attributes
           - memory_limiter
-          - batch
+          - resource/node
           - filter/victorialogs_errors
+          - batch
           receivers:
           - file_log
+          - file_log/audit
+          - file_log/talos
         metrics:
           exporters:
           - otlp_http/victoriametrics
           processors:
           - k8s_attributes
           - memory_limiter
+          - resource/node
           - batch
           receivers:
           - prometheus
-          - hostmetrics
-          - kubeletstats
+          - host_metrics
+          - kubelet_stats
       telemetry:
         metrics:
           readers:
