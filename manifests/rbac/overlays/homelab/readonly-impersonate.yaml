@@ -19,6 +19,15 @@ rules:
       - autoscaling.k8s.io
       - kubevirt.io
       - cdi.kubevirt.io
+      - snapshot.kubevirt.io
+      - policies.kyverno.io
+      - reports.kyverno.io
+      - perses.dev
+      - k8s.cni.cncf.io
+      - externaldns.k8s.io
+      - generators.external-secrets.io
+      - spire.spiffe.io
+      - acme.cert-manager.io
     resources: ["*"]
     verbs: ["get", "list", "watch"]
   - apiGroups: [""]
