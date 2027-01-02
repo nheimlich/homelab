@@ -21,12 +21,12 @@ fi
 
 echo "=== ArgoCD ==="
 out_of_sync=$(k -n argocd get applications.argoproj.io -o jsonpath='{range .items[?(@.status.sync.status!="Synced")]}{.metadata.name}{"\n"}{end}' 2>/dev/null || true)
-degraded=$(k -n argocd get applications.argoproj.io -o jsonpath='{range .items[?(@.status.health.status=="Degraded")]}{.metadata.name}{"\n"}{end}' 2>/dev/null || true)
-if [[ -z "${out_of_sync}" && -z "${degraded}" ]]; then
-  pass "All ArgoCD Applications Synced and non-Degraded"
+unhealthy=$(k -n argocd get applications.argoproj.io -o jsonpath='{range .items[?(@.status.health.status!="Healthy")]}{.metadata.name}{"("}{.status.health.status}{")"}{"\n"}{end}' 2>/dev/null || true)
+if [[ -z "${out_of_sync}" && -z "${unhealthy}" ]]; then
+  pass "All ArgoCD Applications Synced and Healthy"
 else
   [[ -n "${out_of_sync}" ]] && fail "Out-of-sync ArgoCD Applications: $(echo "${out_of_sync}" | tr '\n' ' ')"
-  [[ -n "${degraded}" ]] && fail "Degraded ArgoCD Applications: $(echo "${degraded}" | tr '\n' ' ')"
+  [[ -n "${unhealthy}" ]] && fail "Unhealthy ArgoCD Applications: $(echo "${unhealthy}" | tr '\n' ' ')"
 fi
 
 echo "=== External Secrets / WIF ==="
@@ -37,7 +37,7 @@ else
   fail "ClusterSecretStore/gcp Ready=${css_ready:-missing}"
 fi
 
-unsynced_es=$(k get externalsecrets -A -o jsonpath='{range .items[?(@.status.conditions[0].reason!="SecretSynced")]}{.metadata.namespace}/{.metadata.name}{"\n"}{end}' 2>/dev/null || true)
+unsynced_es=$(k get externalsecrets -A -o json 2>/dev/null | jq -r '.items[] | select(((.status.conditions // []) | map(select(.type == "Ready")) | first | .reason) != "SecretSynced") | "\(.metadata.namespace)/\(.metadata.name)"' 2>/dev/null || true)
 if [[ -z "${unsynced_es}" ]]; then
   pass "All ExternalSecrets SecretSynced"
 else
@@ -52,10 +52,10 @@ else
   fail "StorageClass/local-path default=${default_sc:-missing}"
 fi
 garage_ready=$(k -n garage get sts garage -o jsonpath='{.status.readyReplicas}' 2>/dev/null || true)
-if [[ "${garage_ready:-0}" -eq 3 ]]; then
-  pass "Garage 3/3 Ready"
+if [[ "${garage_ready:-0}" -eq "${expected_nodes}" ]]; then
+  pass "Garage ${expected_nodes}/${expected_nodes} Ready"
 else
-  fail "Garage Ready=${garage_ready:-0}/3"
+  fail "Garage Ready=${garage_ready:-0}/${expected_nodes}"
 fi
 bsl_phase=$(k -n velero get bsl default -o jsonpath='{.status.phase}' 2>/dev/null || true)
 if [[ "${bsl_phase}" == "Available" ]]; then
