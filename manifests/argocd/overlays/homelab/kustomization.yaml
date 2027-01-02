@@ -9,4 +9,5 @@ patches:
   - path: patches/argocd-dex-server.yaml
   - path: patches/argocd-rbac-cm.yaml
   - path: patches/patch-namespace.yaml
+  - path: patches/remove-upstream-netpol.yaml
   - path: patches/resources.yaml
