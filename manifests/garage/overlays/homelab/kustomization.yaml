@@ -6,5 +6,6 @@ resources:
   - 10-secrets.yaml
   - 20-configmap.yaml
   - 30-statefulset.yaml
+  - 35-pdb.yaml
   - 40-service.yaml
   - 50-cnp.yaml
