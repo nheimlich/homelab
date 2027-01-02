@@ -87,12 +87,40 @@ data:
             annotations:
               summary: "ArgoCD application {{ $labels.name }} is OutOfSync"
           - alert: ArgoCDAppDegraded
-            expr: argocd_app_info{health_status=~"Degraded|Missing"} == 1
+            expr: argocd_app_info{health_status=~"Degraded|Missing|Unknown"} == 1
             for: 5m
             labels:
               severity: critical
             annotations:
               summary: "ArgoCD application {{ $labels.name }} is {{ $labels.health_status }}"
+          - alert: GarageDiskLow
+            expr: (garage_local_disk_avail / garage_local_disk_total) < 0.15
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Garage node {{ $labels.instance }} disk free below 15%"
+          - alert: VeleroBSLUnavailable
+            expr: velero_backup_location_status_gauge == 0
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: "Velero BackupStorageLocation {{ $labels.name }} is unavailable"
+          - alert: CNPGInstanceDown
+            expr: cnpg_collector_up == 0
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: "CNPG instance {{ $labels.pod }} collector is down"
+          - alert: ExternalSecretSyncFailed
+            expr: externalsecret_status_condition{condition="Ready",status="False"} == 1
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "ExternalSecret {{ $labels.namespace }}/{{ $labels.name }} failed to sync"
           - alert: PocketIDDown
             expr: kube_deployment_status_replicas_available{namespace="pocket-id",deployment="pocket-id"} < 1
             for: 2m
