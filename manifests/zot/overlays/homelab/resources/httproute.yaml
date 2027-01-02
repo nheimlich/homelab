@@ -34,6 +34,15 @@ spec:
         - path:
             type: PathPrefix
             value: /v2/
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: zot
+          port: 5000
+      matches:
+        - path:
+            type: PathPrefix
+            value: /zot/auth/token
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
