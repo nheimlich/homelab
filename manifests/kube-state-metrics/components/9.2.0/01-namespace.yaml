@@ -2,5 +2,3 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: kube-state-metrics
-  labels:
-    shared-gateway-access: "true"
