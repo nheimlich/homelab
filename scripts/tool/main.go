@@ -147,8 +147,15 @@ func main() {
 	}
 
 	envs := resolveEnvs()
+	hadErr := false
 	for _, env := range envs {
-		processEnv(env)
+		if err := processEnv(env); err != nil {
+			log.Printf("[ERR] env %s: %v", env, err)
+			hadErr = true
+		}
+	}
+	if hadErr {
+		os.Exit(1)
 	}
 }
 
@@ -378,12 +385,12 @@ func checkEnv(envName string) {
 	}
 }
 
-func processEnv(envName string) {
+func processEnv(envName string) error {
 	var cfg EnvConfig
 	path := filepath.Join(baseDir, "clusters", envName, "app_config.yaml")
 	if _, err := os.Stat(path); os.IsNotExist(err) {
 		log.Printf("[SKIP] no config for env %s", envName)
-		return
+		return nil
 	}
 	loadYAML(path, &cfg)
 
@@ -398,13 +405,14 @@ func processEnv(envName string) {
 		}
 		if !found {
 			if !scaffoldApp(envName, targetApp) {
-				return
+				return nil
 			}
 			loadYAML(path, &cfg)
 		}
 		apps = []string{targetApp}
 	}
 
+	var errs []error
 	for _, appName := range apps {
 		app, ok := baseConfig.Apps[appName]
 		if !ok {
@@ -445,17 +453,24 @@ func processEnv(envName string) {
 		}
 
 		log.Printf("[INFO] %s (%s) for %s", appName, version, envName)
-		generateApp(appName, version, envName, app)
+		if err := generateApp(appName, version, envName, app); err != nil {
+			log.Printf("[ERR] %s: %v", appName, err)
+			errs = append(errs, fmt.Errorf("%s: %w", appName, err))
+		}
 	}
+	if len(errs) > 0 {
+		return fmt.Errorf("%d app(s) failed", len(errs))
+	}
+	return nil
 }
 
-func generateApp(appName, version, envName string, app AppDef) {
+func generateApp(appName, version, envName string, app AppDef) error {
 	outDir := filepath.Join(manifestsDir, appName, "components", version)
 
 	if !forceFlag {
 		if _, err := os.Stat(outDir); err == nil {
 			log.Printf("[SKIP] %s/%s: already exists (use -f to force)", envName, appName)
-			return
+			return nil
 		}
 	}
 
@@ -465,32 +480,27 @@ func generateApp(appName, version, envName string, app AppDef) {
 	if app.Type == "url" {
 		rawYAML, err = fetchURL(app.URL, version)
 		if err != nil {
-			log.Printf("[ERR] fetch %s: %v", appName, err)
-			return
+			return fmt.Errorf("fetch: %w", err)
 		}
 	} else if app.Type == "helm" {
 		rawYAML, err = renderHelm(appName, version, envName, app)
 		if err != nil {
-			log.Printf("[ERR] helm %s: %v", appName, err)
-			return
+			return fmt.Errorf("helm: %w", err)
 		}
 	}
 
 	if err := os.RemoveAll(outDir); err != nil {
-		log.Printf("[ERR] clean %s: %v", outDir, err)
-		return
+		return fmt.Errorf("clean %s: %w", outDir, err)
 	}
 	if err := os.MkdirAll(outDir, 0755); err != nil {
-		log.Printf("[ERR] mkdir %s: %v", outDir, err)
-		return
+		return fmt.Errorf("mkdir %s: %w", outDir, err)
 	}
 
 	if app.Namespace != "" && app.CreateNamespace {
 		nsFile := filepath.Join(outDir, "01-namespace.yaml")
-		content := fmt.Sprintf("apiVersion: v1\nkind: Namespace\nmetadata:\n  name: %s\n  labels:\n    shared-gateway-access: \"true\"\n", app.Namespace)
+		content := fmt.Sprintf("apiVersion: v1\nkind: Namespace\nmetadata:\n  name: %s\n", app.Namespace)
 		if err := os.WriteFile(nsFile, []byte(content), 0644); err != nil {
-			log.Printf("[ERR] write %s: %v", nsFile, err)
-			return
+			return fmt.Errorf("write %s: %w", nsFile, err)
 		}
 	}
 
@@ -506,6 +516,7 @@ func generateApp(appName, version, envName string, app AppDef) {
 	updateOverlay(appName, version, envName)
 	cleanupOldVersions(appName, version, envName)
 	lintDir(outDir)
+	return nil
 }
 
 func cleanupOldVersions(appName, currentVersion, envName string) {
@@ -595,17 +606,19 @@ func renderHelm(appName, version, envName string, app AppDef) (string, error) {
 	defaultValsFile := filepath.Join(manifestsDir, appName, "values", "default.yaml")
 	if _, err := os.Stat(defaultValsFile); err == nil {
 		fv, err := chartutil.ReadValuesFile(defaultValsFile)
-		if err == nil {
-			vals = mergeMaps(vals, fv)
+		if err != nil {
+			return "", fmt.Errorf("parse %s: %w", defaultValsFile, err)
 		}
+		vals = mergeMaps(vals, fv)
 	}
 
 	envValsFile := filepath.Join(manifestsDir, appName, "values", envName+".yaml")
 	if _, err := os.Stat(envValsFile); err == nil {
 		fv, err := chartutil.ReadValuesFile(envValsFile)
-		if err == nil {
-			vals = mergeMaps(vals, fv)
+		if err != nil {
+			return "", fmt.Errorf("parse %s: %w", envValsFile, err)
 		}
+		vals = mergeMaps(vals, fv)
 	}
 
 	options := chartutil.ReleaseOptions{
@@ -1679,12 +1692,20 @@ func lintDir(dir string) {
 
 func loadYAML(path string, target interface{}) {
 	data, err := os.ReadFile(path)
-	if err == nil {
-		yaml.Unmarshal(data, target)
+	if err != nil {
+		log.Fatalf("read %s: %v", path, err)
+	}
+	if err := yaml.Unmarshal(data, target); err != nil {
+		log.Fatalf("parse %s: %v", path, err)
 	}
 }
 
 func saveYAML(path string, data interface{}) {
-	out, _ := yaml.Marshal(data)
-	os.WriteFile(path, out, 0644)
+	out, err := yaml.Marshal(data)
+	if err != nil {
+		log.Fatalf("marshal %s: %v", path, err)
+	}
+	if err := os.WriteFile(path, out, 0644); err != nil {
+		log.Fatalf("write %s: %v", path, err)
+	}
 }
