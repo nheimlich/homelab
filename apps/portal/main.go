@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -8,6 +9,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"html/template"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -21,11 +23,33 @@ import (
 )
 
 const (
-	saTokenPath = "/var/run/secrets/kubernetes.io/serviceaccount/token"
-	saCAPath    = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
-	svidPath    = "/svid/svid.0.pem"
-	apiBase     = "https://kubernetes.default.svc"
+	saTokenPath    = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+	saCAPath       = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+	svidPath       = "/svid/svid.0.pem"
+	defaultAPIBase = "https://kubernetes.default.svc"
+	maxBodyBytes   = 10 << 20
 )
+
+func apiBaseURL() string {
+	host := os.Getenv("KUBERNETES_SERVICE_HOST")
+	port := os.Getenv("KUBERNETES_SERVICE_PORT")
+	if host != "" && port != "" {
+		if strings.Contains(host, ":") {
+			return fmt.Sprintf("https://[%s]:%s", host, port)
+		}
+		return fmt.Sprintf("https://%s:%s", host, port)
+	}
+	return defaultAPIBase
+}
+
+func sanitizeScheme(s string) string {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "http", "https":
+		return strings.ToLower(strings.TrimSpace(s))
+	default:
+		return ""
+	}
+}
 
 type httpRouteList struct {
 	Items []httpRoute `json:"items"`
@@ -59,6 +83,10 @@ type httpRoute struct {
 
 type endpointSliceList struct {
 	Items []struct {
+		Metadata struct {
+			Namespace string            `json:"namespace"`
+			Labels    map[string]string `json:"labels"`
+		} `json:"metadata"`
 		Endpoints []struct {
 			Conditions struct {
 				Ready *bool `json:"ready"`
@@ -115,6 +143,7 @@ type server struct {
 	client   *http.Client
 	vmClient *http.Client
 	vmURL    string
+	apiBase  string
 }
 
 type topoEdge struct {
@@ -160,8 +189,11 @@ func (s *server) vmQuery(ctx context.Context, expr string) ([]struct {
 		return nil, fmt.Errorf("vm returned %s", resp.Status)
 	}
 	var out promResp
-	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBodyBytes)).Decode(&out); err != nil {
 		return nil, err
+	}
+	if out.Status != "" && out.Status != "success" {
+		return nil, fmt.Errorf("vm query status %q", out.Status)
 	}
 	return out.Data.Result, nil
 }
@@ -185,10 +217,16 @@ func (s *server) buildTopology(ctx context.Context, r *http.Request) topoGraph {
 		UpdatedAt: time.Now().UTC().Format("15:04:05 UTC"),
 	}
 	nodeSet := map[string]bool{}
+	edgeSeen := map[string]bool{}
 	addEdge := func(src, dst, kind string, rate float64, dropped bool) {
 		if src == "" || dst == "" || src == dst {
 			return
 		}
+		key := src + "\x00" + dst + "\x00" + kind
+		if edgeSeen[key] {
+			return
+		}
+		edgeSeen[key] = true
 		nodeSet[src] = true
 		nodeSet[dst] = true
 		g.Edges = append(g.Edges, topoEdge{
@@ -201,7 +239,10 @@ func (s *server) buildTopology(ctx context.Context, r *http.Request) topoGraph {
 	}
 
 	if s.vmURL != "" {
-		if rows, err := s.vmQuery(ctx, `sum by (source, destination) (rate(hubble_http_requests_total[1h])) > 0`); err == nil && len(rows) > 0 {
+		rows, err := s.vmQuery(ctx, `sum by (source, destination) (rate(hubble_http_requests_total[1h])) > 0`)
+		if err != nil {
+			log.Printf("topology vm query error: %v", err)
+		} else if len(rows) > 0 {
 			for _, row := range rows {
 				addEdge(row.Metric["source"], row.Metric["destination"], "http", parsePromVal(row.Value), false)
 			}
@@ -210,7 +251,10 @@ func (s *server) buildTopology(ctx context.Context, r *http.Request) topoGraph {
 	}
 
 	if len(g.Edges) == 0 {
-		if routes, err := s.listRoutes(ctx, r); err == nil {
+		routes, err := s.listRoutes(ctx, r)
+		if err != nil {
+			log.Printf("topology fallback listRoutes error: %v", err)
+		} else {
 			for _, rt := range routes {
 				gw := rt.Gateway
 				if gw == "" {
@@ -281,7 +325,11 @@ func (s *server) k8sGet(ctx context.Context, path string, out any) error {
 	if err != nil {
 		return fmt.Errorf("read SA token: %w", err)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiBase+path, nil)
+	base := s.apiBase
+	if base == "" {
+		base = defaultAPIBase
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+path, nil)
 	if err != nil {
 		return err
 	}
@@ -295,37 +343,55 @@ func (s *server) k8sGet(ctx context.Context, path string, out any) error {
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("kubernetes API %s returned %s", path, resp.Status)
 	}
-	return json.NewDecoder(resp.Body).Decode(out)
+	return json.NewDecoder(io.LimitReader(resp.Body, maxBodyBytes)).Decode(out)
 }
 
-func (s *server) checkServiceHealth(ctx context.Context, ns, svc string) string {
-	if ns == "" || svc == "" {
-		return "unknown"
-	}
-	q := url.QueryEscape("kubernetes.io/service-name=" + svc)
+func (s *server) healthByService(ctx context.Context) map[string]string {
+	type counts struct{ total, ready int }
+	bySvc := map[string]counts{}
 	var list endpointSliceList
-	if err := s.k8sGet(ctx, fmt.Sprintf("/apis/discovery.k8s.io/v1/namespaces/%s/endpointslices?labelSelector=%s", ns, q), &list); err != nil {
-		return "unknown"
+	if err := s.k8sGet(ctx, "/apis/discovery.k8s.io/v1/endpointslices", &list); err != nil {
+		log.Printf("endpointslices list error: %v", err)
+		return map[string]string{}
 	}
-	total := 0
 	for _, es := range list.Items {
+		svc := es.Metadata.Labels["kubernetes.io/service-name"]
+		if svc == "" {
+			continue
+		}
+		key := es.Metadata.Namespace + "/" + svc
+		c := bySvc[key]
 		for _, ep := range es.Endpoints {
-			total++
-			if ep.Conditions.Ready == nil || *ep.Conditions.Ready {
-				return "ready"
+			c.total++
+			if ep.Conditions.Ready != nil && *ep.Conditions.Ready {
+				c.ready++
 			}
 		}
+		bySvc[key] = c
 	}
-	if total == 0 {
+	res := make(map[string]string, len(bySvc))
+	for k, c := range bySvc {
+		res[k] = classifyHealth(c.total, c.ready)
+	}
+	return res
+}
+
+func classifyHealth(total, ready int) string {
+	switch {
+	case total == 0 || ready == 0:
 		return "down"
+	case ready < total:
+		return "degraded"
+	default:
+		return "ready"
 	}
-	return "down"
 }
 
 func (s *server) policyByNamespace(ctx context.Context) map[string]policySummary {
 	res := map[string]policySummary{}
 	var list policyReportList
 	if err := s.k8sGet(ctx, "/apis/wgpolicyk8s.io/v1alpha2/policyreports", &list); err != nil {
+		log.Printf("policyreports list error: %v", err)
 		return res
 	}
 	for _, pr := range list.Items {
@@ -344,10 +410,12 @@ func (s *server) listRoutes(ctx context.Context, r *http.Request) ([]routeCard, 
 		return nil, err
 	}
 	policies := s.policyByNamespace(ctx)
+	healthMap := s.healthByService(ctx)
 
 	reqHost := r.Host
 	reqScheme := "http"
-	if r.Header.Get("X-Forwarded-Proto") == "https" || r.TLS != nil {
+	xfp := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-Proto"), ",")[0]))
+	if xfp == "https" || r.TLS != nil {
 		reqScheme = "https"
 	}
 
@@ -376,20 +444,22 @@ func (s *server) listRoutes(ctx context.Context, r *http.Request) ([]routeCard, 
 			}
 		}
 
-		health := s.checkServiceHealth(ctx, svcNS, svcName)
+		health := "unknown"
+		if svcNS != "" && svcName != "" {
+			if h, ok := healthMap[svcNS+"/"+svcName]; ok {
+				health = h
+			} else if len(healthMap) > 0 {
+				health = "down"
+			}
+		}
 		ps := policies[rt.Metadata.Namespace]
 
 		gateway := ""
-		scheme := rt.Metadata.Annotations["portal.nhlabs.org/scheme"]
+		scheme := sanitizeScheme(rt.Metadata.Annotations["portal.nhlabs.org/scheme"])
 		if len(rt.Spec.ParentRefs) > 0 {
 			gateway = rt.Spec.ParentRefs[0].Name
 			if scheme == "" {
-				switch strings.ToLower(rt.Spec.ParentRefs[0].SectionName) {
-				case "https":
-					scheme = "https"
-				case "http":
-					scheme = "http"
-				}
+				scheme = sanitizeScheme(rt.Spec.ParentRefs[0].SectionName)
 			}
 		}
 		if scheme == "" {
@@ -451,6 +521,7 @@ var pageTmpl = template.Must(template.New("index").Parse(`<!doctype html>
     .title { font-weight: 600; font-size: 1rem; color: #f0f6fc; display: flex; align-items: center; gap: 0.45rem; }
     .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
     .dot.ready { background: #3fb950; box-shadow: 0 0 6px rgba(63,185,80,0.6); }
+    .dot.degraded { background: #d29922; box-shadow: 0 0 6px rgba(210,153,34,0.6); }
     .dot.down { background: #f85149; box-shadow: 0 0 6px rgba(248,81,73,0.6); }
     .dot.unknown { background: #6e7681; }
     .badges { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.4rem; }
@@ -545,6 +616,16 @@ var pageTmpl = template.Must(template.New("index").Parse(`<!doctype html>
 </html>
 `))
 
+func withSecurityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		next.ServeHTTP(w, r)
+	})
+}
+
 func main() {
 	client, err := newK8sClient()
 	if err != nil {
@@ -555,28 +636,34 @@ func main() {
 		client:   client,
 		vmClient: &http.Client{Timeout: 3 * time.Second},
 		vmURL:    vmURL,
+		apiBase:  apiBaseURL(),
 	}
 	spiffeID := readSpiffeID()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
-	mux.HandleFunc("/api/topology", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/topology", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(s.buildTopology(r.Context(), r))
+		if err := json.NewEncoder(w).Encode(s.buildTopology(r.Context(), r)); err != nil {
+			log.Printf("encode topology: %v", err)
+		}
 	})
-	mux.HandleFunc("/api/routes", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/routes", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
 		routes, err := s.listRoutes(r.Context(), r)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadGateway)
+			w.WriteHeader(http.StatusBadGateway)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(routes)
+		if err := json.NewEncoder(w).Encode(routes); err != nil {
+			log.Printf("encode routes: %v", err)
+		}
 	})
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		data := pageData{
 			NodeName:       os.Getenv("NODE_NAME"),
 			PodName:        os.Getenv("POD_NAME"),
@@ -586,15 +673,23 @@ func main() {
 			SpiffeID:       spiffeID,
 			UpdatedAt:      time.Now().UTC().Format("15:04:05 UTC"),
 		}
+		status := http.StatusOK
 		routes, err := s.listRoutes(r.Context(), r)
 		if err != nil {
 			data.Error = err.Error()
-			w.WriteHeader(http.StatusBadGateway)
+			status = http.StatusBadGateway
 		} else {
 			data.Routes = routes
 		}
+		var buf bytes.Buffer
+		if err := pageTmpl.Execute(&buf, data); err != nil {
+			log.Printf("render index template: %v", err)
+			http.Error(w, "render error", http.StatusInternalServerError)
+			return
+		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_ = pageTmpl.Execute(w, data)
+		w.WriteHeader(status)
+		_, _ = buf.WriteTo(w)
 	})
 
 	addr := ":8080"
@@ -603,8 +698,12 @@ func main() {
 	}
 	httpSrv := &http.Server{
 		Addr:              addr,
-		Handler:           mux,
+		Handler:           withSecurityHeaders(mux),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    1 << 20,
 	}
 
 	go func() {
@@ -619,5 +718,7 @@ func main() {
 	<-stop
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_ = httpSrv.Shutdown(ctx)
+	if err := httpSrv.Shutdown(ctx); err != nil {
+		log.Printf("http shutdown: %v", err)
+	}
 }
