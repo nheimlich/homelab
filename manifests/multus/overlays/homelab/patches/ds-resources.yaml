@@ -6,8 +6,12 @@ metadata:
 spec:
   template:
     spec:
+      initContainers:
+      - name: install-multus-binary
+        image: ghcr.io/k8snetworkplumbingwg/multus-cni:v4.3.2-thick
       containers:
       - name: kube-multus
+        image: ghcr.io/k8snetworkplumbingwg/multus-cni:v4.3.2-thick
         resources:
           limits:
             cpu: 300m
