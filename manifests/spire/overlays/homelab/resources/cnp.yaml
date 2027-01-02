@@ -1,0 +1,68 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: spire-system-default-deny
+  namespace: spire-system
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: spire-system-allow
+  namespace: spire-system
+spec:
+  endpointSelector: {}
+  ingress:
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: spire-system
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "9443"
+              protocol: TCP
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8008"
+              protocol: TCP
+            - port: "8080"
+              protocol: TCP
+            - port: "8082"
+              protocol: TCP
+            - port: "8083"
+              protocol: TCP
+            - port: "8443"
+              protocol: TCP
+            - port: "9809"
+              protocol: TCP
+            - port: "9982"
+              protocol: TCP
+            - port: "9988"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: opentelemetry
+      toPorts:
+        - ports:
+            - port: "8082"
+              protocol: TCP
+            - port: "9988"
+              protocol: TCP

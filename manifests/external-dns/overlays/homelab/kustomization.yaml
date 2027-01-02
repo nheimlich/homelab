@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - ../../components/1.24.0
   - ../../resources
+  - resources/cnp.yaml
 patches:
   - path: patches/namespace-psa.yaml
   - path: patches/resources.yaml

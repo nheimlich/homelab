@@ -1,6 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
+  - cnp.yaml
   - imagevalidatingpolicy-zot.yaml
   - validatingpolicy-audit.yaml
   - validatingpolicy-baseline.yaml
