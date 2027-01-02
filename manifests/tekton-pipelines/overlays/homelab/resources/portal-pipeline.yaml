@@ -132,6 +132,7 @@ spec:
         set -eu
         token="$(cat /var/run/secrets/zot/token)"
         printf '{"auths":{"zot.nhlabs.org":{"identitytoken":"%s"}}}\n' "${token}" > /docker/config.json
+        printf '{"mediaType":"application/vnd.dev.sigstore.signingconfig.v0.2+json","rekorTlogConfig":{},"tsaConfig":{}}\n' > /docker/signing-config.json
     - name: sign
       image: ghcr.io/sigstore/cosign/cosign:v3.1.7
       env:
@@ -150,9 +151,7 @@ spec:
         - sign
         - --yes
         - --key=/cosign/cosign.key
-        - --use-signing-config=false
-        - --new-bundle-format=false
-        - --tlog-upload=false
+        - --signing-config=/docker/signing-config.json
         - $(params.image)@$(params.digest)
 ---
 apiVersion: tekton.dev/v1
