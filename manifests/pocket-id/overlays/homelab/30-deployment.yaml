@@ -17,6 +17,7 @@ spec:
       labels:
         app: pocket-id
     spec:
+      priorityClassName: system-cluster-critical
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
