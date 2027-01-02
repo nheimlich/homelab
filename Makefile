@@ -1,6 +1,15 @@
 .PHONY: all check clean setup generate bootstrap reset shutdown upgrade rebuild smoke-test help generate-manifests kubescape
 .DEFAULT_GOAL := help
 
+ifneq ($(wildcard $(HOME)/.kube/config.admin),)
+KUBECONFIG ?= $(HOME)/.kube/config.admin
+export KUBECONFIG
+endif
+ifneq ($(wildcard $(HOME)/.talos/config.admin),)
+TALOSCONFIG ?= $(HOME)/.talos/config.admin
+export TALOSCONFIG
+endif
+
 all: check clean setup generate bootstrap clean
 
 help:
