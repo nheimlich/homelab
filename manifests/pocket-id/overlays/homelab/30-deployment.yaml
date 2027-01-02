@@ -50,6 +50,12 @@ spec:
               mountPath: /app/cache
             - name: tmp
               mountPath: /tmp
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            failureThreshold: 30
+            periodSeconds: 2
           livenessProbe:
             httpGet:
               path: /livez
