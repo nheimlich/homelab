@@ -788,7 +788,7 @@ stringData:
                       datasource:
                         kind: PrometheusDatasource
                         name: victoriametrics
-                      query: round((min(certmanager_dynamic_serving_certificate_expiration_timestamp_seconds) - time()) / 86400)
+                      query: round((min(certmanager_certificate_expiration_timestamp_seconds) - time()) / 86400)
         hubblePeers:
           kind: Panel
           spec:

@@ -15,11 +15,8 @@ spec:
       app.kubernetes.io/component: server
   image: docker.io/persesdev/perses:v0.54.0
   containerPort: 8080
-  env:
-    - name: PERSES_SECURITY_AUTHENTICATION_PROVIDERS_OIDC_0_CLIENT_ID
-      value: e333b9a4-76f0-4fe6-b4c5-07b221808035
   logLevel: info
-  logMethodTrace: true
+  logMethodTrace: false
   storage:
     pvcTemplate:
       accessModes:
@@ -57,7 +54,7 @@ spec:
       cookie:
         secure: true
       authentication:
-        disable_sign_up: false
+        disable_sign_up: true
         providers:
           enable_native: false
           oidc:
