@@ -51,12 +51,13 @@ spec:
                   name: cloudflare-secret
           args:
             - --log-level=info
-            - --log-format=text
+            - --log-format=json
             - --interval=1m
             - --source=service
             - --source=gateway-httproute
             - --policy=sync
             - --registry=txt
+            - --txt-owner-id=homelab
             - --domain-filter=nhlabs.org
             - --provider=cloudflare
           ports:
