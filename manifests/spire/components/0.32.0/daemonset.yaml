@@ -151,15 +151,13 @@ spec:
     metadata:
       annotations:
         kubectl.kubernetes.io/default-container: "spire-agent"
-        checksum/config: "6dd21c95223c53e0b5a7da397326a34891ed4c694912e3e630bc989ad6c654c5"
+        checksum/config: "4cf0c90950aed36216a64c4415f69951bca85e2fbca3c46158804e0d82cdef23"
       labels:
         app.kubernetes.io/name: "agent"
         app.kubernetes.io/instance: "spire"
         app.kubernetes.io/component: "default"
     spec:
       hostPID: true
-      hostNetwork: true
-      dnsPolicy: ClusterFirstWithHostNet
       serviceAccountName: "spire-agent"
       securityContext:
         fsGroup: 1000
@@ -224,6 +222,10 @@ spec:
           env:
             - name: PATH
               value: "/opt/spire/bin:/bin"
+            - name: KUBELET_ADDR
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.hostIP
           ports:
             - containerPort: 9982
               name: healthz

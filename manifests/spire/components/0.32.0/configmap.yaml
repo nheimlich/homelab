@@ -2,40 +2,6 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: spire-spiffe-oidc-discovery-provider
-  namespace: spire-system
-data:
-  oidc-discovery-provider.conf: |
-    {
-      "domains": [
-        "spire-spiffe-oidc-discovery-provider",
-        "spire-spiffe-oidc-discovery-provider.spire-system",
-        "spire-spiffe-oidc-discovery-provider.spire-system.svc.cluster.local",
-        "oidc-discovery.nhlabs.org"
-      ],
-      "health_checks": {
-        "bind_port": "8008",
-        "live_path": "/live",
-        "ready_path": "/ready"
-      },
-      "jwt_issuer": "https://oidc-discovery.nhlabs.org",
-      "log_format": "text",
-      "log_level": "info",
-      "serving_cert_source": {
-        "workload_api": {
-          "addr": ":8443",
-          "socket_path": "/spiffe-workload-api/spire-agent.sock"
-        }
-      },
-      "workload_api": {
-        "socket_path": "/spiffe-workload-api/spire-agent.sock",
-        "trust_domain": "nhlabs.org"
-      }
-    }
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
   name: "spire-agent"
   namespace: "spire-system"
 data:
@@ -84,7 +50,9 @@ data:
               "plugin_data": {
                 "disable_container_selectors": false,
                 "enable_namespace_labels": false,
-                "skip_kubelet_verification": true,
+                "kubelet_ca_path": "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt",
+                "node_name_env": "KUBELET_ADDR",
+                "skip_kubelet_verification": false,
                 "use_new_container_locator": true,
                 "verbose_container_locator_logs": false
               }

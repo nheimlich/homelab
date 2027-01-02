@@ -52,18 +52,3 @@ spec:
             requests:
               cpu: 10m
               memory: 32Mi
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: spire-spiffe-oidc-discovery-provider
-  namespace: spire-system
-spec:
-  template:
-    spec:
-      containers:
-        - name: spiffe-oidc-discovery-provider
-          resources:
-            requests:
-              cpu: 10m
-              memory: 48Mi

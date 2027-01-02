@@ -44,9 +44,16 @@ spire-server:
 
 spire-agent:
   enabled: true
+  kubeletAddress:
+    mode: hostip
+  workloadAttestors:
+    k8s:
+      enabled: true
+      verification:
+        type: apiServerCA
 
 spiffe-csi-driver:
   enabled: true
 
 spiffe-oidc-discovery-provider:
-  enabled: true
+  enabled: false

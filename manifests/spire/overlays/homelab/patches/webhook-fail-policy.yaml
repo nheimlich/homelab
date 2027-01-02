@@ -1,0 +1,6 @@
+- op: replace
+  path: /webhooks/0/failurePolicy
+  value: Fail
+- op: replace
+  path: /webhooks/1/failurePolicy
+  value: Fail
