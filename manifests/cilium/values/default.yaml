@@ -1,12 +1,17 @@
 operator:
-  replicas: 1
+  replicas: 2
   prometheus:
     enabled: true
+cluster:
+  name: homelab
+updateStrategy:
+  rollingUpdate:
+    maxUnavailable: 1
 k8sServiceHost: localhost
 k8sServicePort: 7445
 devices: "br-homelab"
 debug:
-  enabled: true
+  enabled: false
 cgroup:
   hostRoot: /sys/fs/cgroup
   autoMount:

@@ -33,9 +33,9 @@ spec:
     kind: Issuer
     name: hubble-ca-issuer
   secretName: hubble-server-certs
-  commonName: "*.default.hubble-grpc.cilium.io"
+  commonName: "*.homelab.hubble-grpc.cilium.io"
   dnsNames:
-  - "*.default.hubble-grpc.cilium.io"
+  - "*.homelab.hubble-grpc.cilium.io"
   duration: 26280h0m0s
   privateKey:
     rotationPolicy: Always
