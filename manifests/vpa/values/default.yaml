@@ -1,6 +1,13 @@
+nameOverride: vpa
+fullnameOverride: vpa
 recommender:
   enabled: true
-  replicaCount: 1
+  replicas: 1
+  podDisruptionBudget:
+    enabled: false
+  extraArgs:
+    - --pod-recommendation-min-cpu-millicores=15
+    - --pod-recommendation-min-memory-mb=100
   resources:
     requests:
       cpu: 50m
