@@ -23,9 +23,8 @@ spec:
         type: strategic
         patch: '{"spec":{"template":{"spec":{"containers":[{"name":"virt-controller","resources":{"requests":{"cpu":"10m","memory":"320Mi"}}}]}}}}'
   configuration:
-    developerConfiguration:
-      featureGates:
-        - LiveMigration
+    ksmConfiguration:
+      nodeLabelSelector: {}
     smbios:
       sku: "TalosCloud"
       version: "v0.1.0"
@@ -34,4 +33,4 @@ spec:
       family: "ccio"
   workloadUpdateStrategy:
     workloadUpdateMethods:
-    - LiveMigrate
+    - Evict
