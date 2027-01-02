@@ -30,9 +30,9 @@
 └── Makefile
 ```
 
-See [docs/wif.md](docs/wif.md) for GCP Workload Identity setup.
+See [docs/wif.md](docs/wif.md) for GCP Workload Identity setup and [docs/runbook.md](docs/runbook.md) for access, break-glass, rotation, and recovery.
 
-**Cluster:** 3× Lenovo M75q Gen 2 (`sol`/`clu`/`ion`, `10.0.0.111–113`, VIP `10.0.0.115`), Talos `v1.14.9` / K8s `v1.37.4`, Cilium `1.20.6` (`10.0.0.150–200`, Gateway `10.0.0.153`), Rook-Ceph RBD/RGW, Pocket ID OIDC PKCE, ESO (GCP WIF), SPIRE/ghostunnel mTLS on VictoriaMetrics/Logs, internal-only via Tailscale.
+**Cluster:** 3× Lenovo M75q Gen 2 (`sol`/`clu`/`ion`, `10.0.0.111–113`, VIP `10.0.0.115`), Talos `v1.14.9` / K8s `v1.37.4`, Cilium `1.20.6` (`10.0.0.150–200`, Gateway `10.0.0.153`), local-path + Garage S3, Pocket ID OIDC PKCE (passkey `kubectl` read-only by default), ESO (GCP WIF), SPIRE/ghostunnel mTLS on VictoriaMetrics/Logs, internal-only via Tailscale.
 
 **Lifecycle:** `make rebuild` | `make smoke-test` | `make shutdown` | `make upgrade` | `make kubescape` | `./clusters/local/up.sh` (macOS `apple/container` dev cluster).
 
