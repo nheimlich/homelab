@@ -9,6 +9,7 @@
           - kube-public
           - kube-node-lease
           - opentelemetry
+          - falco
           - spire-system
           - cert-manager
           - cnpg-system
