@@ -18,6 +18,7 @@ spec:
   ingress:
     - fromEntities:
         - host
+        - remote-node
         - kube-apiserver
       toPorts:
         - ports:

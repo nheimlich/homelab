@@ -32,6 +32,7 @@ spec:
               protocol: TCP
     - fromEntities:
         - host
+        - remote-node
         - kube-apiserver
       toPorts:
         - ports:
