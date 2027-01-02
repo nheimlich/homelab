@@ -8,4 +8,4 @@ spec:
   owner: app
   cluster:
     name: homelab-pg
-  databaseReclaimPolicy: delete
+  databaseReclaimPolicy: retain
