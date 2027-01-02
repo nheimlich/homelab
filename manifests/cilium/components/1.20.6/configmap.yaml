@@ -141,7 +141,7 @@ data:
   #   - disabled
   #   - vxlan (default)
   #   - geneve
-  routing-mode: "tunnel"
+  routing-mode: "native"
   tunnel-protocol: "vxlan"
   tunnel-source-port-range: "0-0"
   service-no-backend-response: "reject"
@@ -157,14 +157,16 @@ data:
   enable-masquerade-to-route-source: "false"
   enable-wireguard: "true"
   wireguard-persistent-keepalive: "0s"
+  encrypt-node: "true"
   enable-xt-socket-fallback: "true"
   install-no-conntrack-iptables-rules: "false"
   iptables-random-fully: "false"
-  auto-direct-node-routes: "false"
+  auto-direct-node-routes: "true"
   direct-routing-skip-unreachable: "false"
   enable-bandwidth-manager: "true"
   enable-bbr: "true"
   enable-bbr-hostns-only: "false"
+  ipv4-native-routing-cidr: 10.244.0.0/16
   enable-host-firewall: "false"
   # List of devices used to attach bpf_host.o (implements BPF NodePort,
   # host-firewall and BPF masquerading)
@@ -339,7 +341,8 @@ data:
     tls-hubble-client-key-file: /var/lib/hubble-relay/tls/client.key
     tls-hubble-server-ca-files: /var/lib/hubble-relay/tls/hubble-server-ca.crt
 
-    disable-server-tls: true
+    tls-relay-server-cert-file: /var/lib/hubble-relay/tls/server.crt
+    tls-relay-server-key-file: /var/lib/hubble-relay/tls/server.key
 ---
 apiVersion: v1
 kind: ConfigMap

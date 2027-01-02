@@ -18,6 +18,13 @@ cgroup:
     enabled: false
 ipam:
   mode: kubernetes
+routingMode: native
+autoDirectNodeRoutes: true
+ipv4NativeRoutingCIDR: "10.244.0.0/16"
+envoy:
+  updateStrategy:
+    rollingUpdate:
+      maxUnavailable: 1
 l2announcements:
   enabled: true
   leaseDuration: 3s
@@ -41,6 +48,7 @@ prometheus:
 encryption:
   enabled: true
   type: wireguard
+  nodeEncryption: true
 securityContext:
   capabilities:
     ciliumAgent:
@@ -73,6 +81,9 @@ hubble:
         name: hubble-ca-issuer
   relay:
     enabled: true
+    tls:
+      server:
+        enabled: true
     prometheus:
       enabled: true
   metrics:
