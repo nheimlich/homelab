@@ -21,7 +21,7 @@ spec:
     metadata:
       annotations:
         kubectl.kubernetes.io/default-container: spire-server
-        checksum/config: 9c305e183831fb86e2b9c91d9914dfc08d705cc151c28e47c300dea7b7de5ed1
+        checksum/config: 2a67fee4f2e927542a155b900d4cfb0dab904970c57e1b562cdd8fbf5cdb78bb
         checksum/config2: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
         checksum/config3: a202d66360c0cc675657d27ae1e4e358b2f6163a392fac1a37dea3372f52fa0f
         checksum/configTornjak: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b

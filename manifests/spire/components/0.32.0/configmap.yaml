@@ -184,17 +184,17 @@ data:
         ]
       },
       "server": {
-        "audit_log_enabled": false,
+        "audit_log_enabled": true,
         "bind_address": "0.0.0.0",
         "bind_port": "8081",
         "ca_subject": [
           {
-            "common_name": "example.org",
+            "common_name": "nhlabs.org",
             "country": [
-              "ARPA"
+              "US"
             ],
             "organization": [
-              "Example"
+              "nhlabs"
             ]
           }
         ],
@@ -204,7 +204,7 @@ data:
         "default_x509_svid_ttl": "4h",
         "disable_jwt_svids": false,
         "jwt_issuer": "https://oidc-discovery.nhlabs.org",
-        "log_format": "text",
+        "log_format": "json",
         "log_level": "info",
         "ratelimit": {
           "attestation": true,

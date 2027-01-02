@@ -2,6 +2,10 @@ global:
   spire:
     trustDomain: nhlabs.org
     clusterName: homelab
+    caSubject:
+      country: US
+      organization: nhlabs
+      commonName: nhlabs.org
     namespaces:
       system:
         name: spire-system
@@ -19,6 +23,8 @@ global:
 spire-server:
   enabled: true
   kind: statefulset
+  auditLogEnabled: true
+  logFormat: "json"
   controllerManager:
     enabled: true
   externalControllerManagers:
