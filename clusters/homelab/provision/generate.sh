@@ -79,6 +79,12 @@ provisioning:
   minSize: 10GB
 filesystem:
   type: xfs
+encryption:
+  provider: luks2
+  keys:
+    - slot: 0
+      tpm: {}
+      lockToState: true
 ---
 apiVersion: v1alpha1
 kind: BridgeConfig
