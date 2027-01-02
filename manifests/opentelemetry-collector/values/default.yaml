@@ -24,10 +24,28 @@ alternateConfig:
       endpoint: http://127.0.0.1:8428/opentelemetry
       tls:
         insecure: true
+      sending_queue:
+        enabled: true
+        sizer: items
+        queue_size: 100000
+        batch:
+          enabled: true
+          sizer: items
+          min_size: 10000
+          flush_timeout: 10s
     otlphttp/victorialogs:
       endpoint: http://127.0.0.1:9428/insert/opentelemetry
       tls:
         insecure: true
+      sending_queue:
+        enabled: true
+        sizer: items
+        queue_size: 100000
+        batch:
+          enabled: true
+          sizer: items
+          min_size: 10000
+          flush_timeout: 10s
       retry_on_failure:
         enabled: true
         initial_interval: 5s
@@ -46,9 +64,6 @@ alternateConfig:
         - key: k8s.node.name
           value: ${env:OTEL_K8S_NODE_NAME}
           action: insert
-    batch:
-      send_batch_size: 10000
-      timeout: 10s
     filter/victorialogs_errors:
       error_mode: ignore
       logs:
@@ -484,11 +499,11 @@ alternateConfig:
     pipelines:
       metrics:
         receivers: [prometheus, hostmetrics, kubeletstats]
-        processors: [memory_limiter, resource/node, batch]
+        processors: [memory_limiter, resource/node]
         exporters: [otlphttp/victoriametrics]
       logs:
         receivers: [filelog, filelog/audit, filelog/talos]
-        processors: [memory_limiter, resource/node, filter/victorialogs_errors, batch]
+        processors: [memory_limiter, resource/node, filter/victorialogs_errors]
         exporters: [otlphttp/victorialogs]
     telemetry:
       metrics:
@@ -499,9 +514,16 @@ alternateConfig:
                   host: ${env:MY_POD_IP}
                   port: 8888
       resource:
-        host.name: ${env:OTEL_K8S_NODE_NAME}
-        k8s.namespace.name: ${env:OTEL_K8S_NAMESPACE}
-        k8s.node.ip: ${env:OTEL_K8S_NODE_IP}
-        k8s.node.name: ${env:OTEL_K8S_NODE_NAME}
-        k8s.pod.ip: ${env:OTEL_K8S_POD_IP}
-        k8s.pod.name: ${env:OTEL_K8S_POD_NAME}
+        attributes:
+          - name: host.name
+            value: ${env:OTEL_K8S_NODE_NAME}
+          - name: k8s.namespace.name
+            value: ${env:OTEL_K8S_NAMESPACE}
+          - name: k8s.node.ip
+            value: ${env:OTEL_K8S_NODE_IP}
+          - name: k8s.node.name
+            value: ${env:OTEL_K8S_NODE_NAME}
+          - name: k8s.pod.ip
+            value: ${env:OTEL_K8S_POD_IP}
+          - name: k8s.pod.name
+            value: ${env:OTEL_K8S_POD_NAME}
