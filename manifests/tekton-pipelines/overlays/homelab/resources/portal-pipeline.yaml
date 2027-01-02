@@ -35,6 +35,13 @@ spec:
         items:
           - key: cosign.key
             path: cosign.key
+    - name: zot-token
+      projected:
+        sources:
+          - serviceAccountToken:
+              path: token
+              audience: https://zot.nhlabs.org
+              expirationSeconds: 600
   steps:
     - name: clone
       image: docker.io/alpine/git:2.49.1
@@ -53,16 +60,27 @@ spec:
       securityContext:
         privileged: true
       workingDir: $(workspaces.source.path)/repo/apps/portal
-      command: ["buildctl-daemonless.sh"]
-      args:
-        - build
-        - --frontend=dockerfile.v0
-        - --local=context=$(workspaces.source.path)/repo/apps/portal
-        - --local=dockerfile=$(workspaces.source.path)/repo/apps/portal
-        - --opt=filename=Containerfile
-        - --opt=build-arg:TARGETARCH=amd64
-        - --output=type=image,name=$(params.image):$(params.tag),push=true
-        - --metadata-file=$(workspaces.source.path)/metadata.json
+      volumeMounts:
+        - name: zot-token
+          mountPath: /var/run/secrets/zot
+          readOnly: true
+      env:
+        - name: DOCKER_CONFIG
+          value: /tmp/docker
+      script: |
+        #!/bin/sh
+        set -eu
+        mkdir -p "${DOCKER_CONFIG}"
+        token="$(cat /var/run/secrets/zot/token)"
+        printf '{"auths":{"zot.nhlabs.org":{"identitytoken":"%s"}}}\n' "${token}" > "${DOCKER_CONFIG}/config.json"
+        exec buildctl-daemonless.sh build \
+          --frontend=dockerfile.v0 \
+          --local=context="$(workspaces.source.path)/repo/apps/portal" \
+          --local=dockerfile="$(workspaces.source.path)/repo/apps/portal" \
+          --opt=filename=Containerfile \
+          --opt=build-arg:TARGETARCH=amd64 \
+          --output="type=image,name=$(params.image):$(params.tag),push=true" \
+          --metadata-file="$(workspaces.source.path)/metadata.json"
     - name: write-digest
       image: docker.io/library/busybox:1.37.0
       script: |
@@ -71,23 +89,35 @@ spec:
         digest="$(sed -n 's/.*"containerimage.digest"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$(workspaces.source.path)/metadata.json")"
         [ -n "${digest}" ] || { echo "missing digest in metadata.json" >&2; exit 1; }
         printf '%s' "${digest}" > "$(results.image_digest.path)"
+        printf '%s' "${digest}" > "$(workspaces.source.path)/digest"
     - name: sign
       image: ghcr.io/sigstore/cosign/cosign:v3.1.7
       env:
         - name: COSIGN_PASSWORD
           value: ""
+        - name: DOCKER_CONFIG
+          value: /tmp/docker
       volumeMounts:
         - name: cosign-key
           mountPath: /cosign
           readOnly: true
-      args:
-        - sign
-        - --yes
-        - --key=/cosign/cosign.key
-        - --use-signing-config=false
-        - --new-bundle-format=false
-        - --tlog-upload=false
-        - $(params.image):$(params.tag)
+        - name: zot-token
+          mountPath: /var/run/secrets/zot
+          readOnly: true
+      script: |
+        #!/bin/sh
+        set -eu
+        mkdir -p "${DOCKER_CONFIG}"
+        token="$(cat /var/run/secrets/zot/token)"
+        printf '{"auths":{"zot.nhlabs.org":{"identitytoken":"%s"}}}\n' "${token}" > "${DOCKER_CONFIG}/config.json"
+        digest="$(cat "$(workspaces.source.path)/digest")"
+        [ -n "${digest}" ] || { echo "missing digest" >&2; exit 1; }
+        cosign sign --yes \
+          --key=/cosign/cosign.key \
+          --use-signing-config=false \
+          --new-bundle-format=false \
+          --tlog-upload=false \
+          "$(params.image)@${digest}"
 ---
 apiVersion: tekton.dev/v1
 kind: Pipeline
