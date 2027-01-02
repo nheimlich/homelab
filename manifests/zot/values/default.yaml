@@ -39,6 +39,9 @@ configFiles:
           "adminPolicy": {
             "users": ["system:serviceaccount:zot:zot-admin"],
             "actions": ["read", "create", "update", "delete"]
+          },
+          "metrics": {
+            "anonymousPolicy": ["read"]
           }
         }
       },

@@ -19,7 +19,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/configFiles: 7235e121a6a66f62d9c1dd9a2579a4547af61190c4da2b6180bd5378b31d08e3
+        checksum/configFiles: 5b2341bcbc23615ebfd374f78bd63f36de0ea0779a1dd853c1d1d6884b9baacd
       labels:
         app.kubernetes.io/name: zot
         app.kubernetes.io/instance: zot
