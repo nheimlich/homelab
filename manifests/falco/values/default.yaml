@@ -1,0 +1,50 @@
+driver:
+  enabled: true
+  kind: modern_ebpf
+  modernEbpf:
+    leastPrivileged: true
+
+tty: true
+
+metrics:
+  enabled: true
+  interval: 15m
+  outputRule: true
+
+falco:
+  json_output: true
+  json_include_output_property: true
+  json_include_output_fields_property: true
+  priority: notice
+
+falcosidekick:
+  enabled: false
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+falcoctl:
+  artifact:
+    install:
+      enabled: true
+      resources:
+        requests:
+          cpu: 20m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 256Mi
+    follow:
+      enabled: true
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: 100m
+          memory: 128Mi
