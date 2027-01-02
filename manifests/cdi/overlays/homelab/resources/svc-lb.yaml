@@ -7,6 +7,7 @@ metadata:
     cdi.kubevirt.io: "cdi-uploadproxy"
   annotations:
     external-dns.kubernetes.io/hostname: cdi-uploadproxy.nhlabs.org
+    lbipam.cilium.io/ips: "10.0.0.152"
 spec:
   type: LoadBalancer
   ports:

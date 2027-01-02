@@ -8,6 +8,9 @@ metadata:
     cert-manager.io/issuer: letsencrypt-production
 spec:
   gatewayClassName: cilium
+  addresses:
+    - type: IPAddress
+      value: "10.0.0.153"
   listeners:
   - name: https
     hostname: "*.nhlabs.org"
