@@ -159,16 +159,6 @@ spec:
             - --target=victoria-metrics-victoria-metrics-single-server.victoria-metrics.svc.cluster.local:8443
             - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
             - --verify-uri=spiffe://nhlabs.org/ns/victoria-metrics/sa/victoria-metrics-victoria-metrics-single-server
-          readinessProbe:
-            tcpSocket:
-              port: 8428
-            initialDelaySeconds: 2
-            periodSeconds: 10
-          livenessProbe:
-            tcpSocket:
-              port: 8428
-            initialDelaySeconds: 5
-            periodSeconds: 20
           volumeMounts:
             - name: spiffe-workload-api
               mountPath: /spiffe-workload-api
