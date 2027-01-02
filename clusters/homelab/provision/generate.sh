@@ -27,6 +27,8 @@ generate_configs() {
   done
   local additional_sans
   additional_sans="$(IFS=,; echo "${sans[*]}")"
+  image="$(resolve_talos_image)"
+  echo "Using Talos installer image: ${image}"
   talosctl gen config "${cluster_name}" --with-secrets secrets.yaml https://"${network}${lbvip}":6443 --force --additional-sans \
     "${additional_sans}" --with-docs=false \
     --install-image "${image}" --kubernetes-version "${kubernetes_version}" --talos-version "${image##*:}" --output-types controlplane -o controlplane.yaml

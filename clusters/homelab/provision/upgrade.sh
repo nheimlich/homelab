@@ -19,6 +19,7 @@ done
 IFS=":" read -r _ first_i <<< "${stat_data[0]}"
 CTX="${cluster_name}"
 NODE="${network}${first_i}"
+image="$(resolve_talos_image)"
 image_no_digest="${image%@*}"
 INSTALLER_BASE="${image_no_digest%:*}"
 
