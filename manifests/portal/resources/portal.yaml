@@ -11,13 +11,13 @@ metadata:
 rules:
   - apiGroups: ["gateway.networking.k8s.io"]
     resources: ["httproutes"]
-    verbs: ["get", "list"]
+    verbs: ["list"]
   - apiGroups: ["discovery.k8s.io"]
     resources: ["endpointslices"]
-    verbs: ["get", "list"]
+    verbs: ["list"]
   - apiGroups: ["wgpolicyk8s.io"]
     resources: ["policyreports"]
-    verbs: ["get", "list"]
+    verbs: ["list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -59,7 +59,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: fetch-svid
-          image: ghcr.io/spiffe/spire-agent:1.16.1
+          image: ghcr.io/spiffe/spire-agent:1.17.0
           securityContext:
             runAsNonRoot: true
             runAsUser: 65532
@@ -68,6 +68,8 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
           resources:
             requests:
               cpu: 10m
@@ -147,6 +149,8 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
         - name: mtls-vm
           image: docker.io/ghostunnel/ghostunnel:v1.12.0-distroless
           args:
@@ -155,6 +159,16 @@ spec:
             - --target=victoria-metrics-victoria-metrics-single-server.victoria-metrics.svc.cluster.local:8443
             - --use-workload-api-addr=unix:///spiffe-workload-api/spire-agent.sock
             - --verify-uri=spiffe://nhlabs.org/ns/victoria-metrics/sa/victoria-metrics-victoria-metrics-single-server
+          readinessProbe:
+            tcpSocket:
+              port: 8428
+            initialDelaySeconds: 2
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8428
+            initialDelaySeconds: 5
+            periodSeconds: 20
           volumeMounts:
             - name: spiffe-workload-api
               mountPath: /spiffe-workload-api
@@ -184,6 +198,7 @@ spec:
         - name: svid
           emptyDir:
             medium: Memory
+            sizeLimit: 1Mi
 ---
 apiVersion: v1
 kind: Service
