@@ -14,8 +14,16 @@ case "${cmd}" in
     mkdir -p "${BACKUP_DIR}"
     chmod 700 "${BACKUP_DIR}"
     umask 077
-    kubectl -n "${NS}" exec deploy/pocket-id -- /app/pocket-id export --path - > "${ZIP_FILE}"
-    chmod 600 "${ZIP_FILE}"
+    tmp_zip="$(mktemp "${BACKUP_DIR}/.pocket-id.XXXXXX")"
+    trap 'rm -f "${tmp_zip:-}"' EXIT
+    kubectl -n "${NS}" exec deploy/pocket-id -- /app/pocket-id export --path - > "${tmp_zip}"
+    if [[ ! -s "${tmp_zip}" ]]; then
+      echo "Error: Pocket ID export produced an empty file; keeping existing backup." >&2
+      exit 1
+    fi
+    chmod 600 "${tmp_zip}"
+    mv "${tmp_zip}" "${ZIP_FILE}"
+    tmp_zip=""
     echo "Backed up Pocket ID state to ${BACKUP_DIR}"
     ;;
   restore)
@@ -26,6 +34,17 @@ case "${cmd}" in
     echo "Waiting for ${NS} deployment and secret..."
     until kubectl -n "${NS}" get secret pocket-id-secret >/dev/null 2>&1; do sleep 5; done
     until kubectl -n "${NS}" get deploy pocket-id >/dev/null 2>&1; do sleep 5; done
+    sync_paused=0
+    resume_sync() {
+      if [[ "${sync_paused}" -eq 1 ]]; then
+        "${REPO_ROOT}/scripts/sync-patch.sh" enable pocket-id >/dev/null 2>&1 || true
+      fi
+    }
+    trap resume_sync EXIT
+    if kubectl -n argocd get applications.argoproj.io pocket-id >/dev/null 2>&1; then
+      "${REPO_ROOT}/scripts/sync-patch.sh" disable pocket-id >/dev/null
+      sync_paused=1
+    fi
     image="$(kubectl -n "${NS}" get deploy pocket-id -o jsonpath='{.spec.template.spec.containers[0].image}')"
     kubectl -n "${NS}" scale deploy/pocket-id --replicas=0
     kubectl -n "${NS}" delete pvc pocket-id-data --wait=true
