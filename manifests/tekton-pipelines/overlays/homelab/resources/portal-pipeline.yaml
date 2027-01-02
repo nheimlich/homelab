@@ -89,35 +89,71 @@ spec:
         digest="$(sed -n 's/.*"containerimage.digest"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$(workspaces.source.path)/metadata.json")"
         [ -n "${digest}" ] || { echo "missing digest in metadata.json" >&2; exit 1; }
         printf '%s' "${digest}" > "$(results.image_digest.path)"
-        printf '%s' "${digest}" > "$(workspaces.source.path)/digest"
+---
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: portal-sign
+  namespace: tekton-pipelines
+spec:
+  params:
+    - name: image
+      type: string
+      default: zot.nhlabs.org/portal
+    - name: digest
+      type: string
+  volumes:
+    - name: docker-config
+      emptyDir: {}
+    - name: cosign-key
+      secret:
+        secretName: cosign-signing-key
+        items:
+          - key: cosign.key
+            path: cosign.key
+    - name: zot-token
+      projected:
+        sources:
+          - serviceAccountToken:
+              path: token
+              audience: https://zot.nhlabs.org
+              expirationSeconds: 600
+  steps:
+    - name: prep-auth
+      image: docker.io/library/busybox:1.37.0
+      volumeMounts:
+        - name: zot-token
+          mountPath: /var/run/secrets/zot
+          readOnly: true
+        - name: docker-config
+          mountPath: /docker
+      script: |
+        #!/bin/sh
+        set -eu
+        token="$(cat /var/run/secrets/zot/token)"
+        printf '{"auths":{"zot.nhlabs.org":{"identitytoken":"%s"}}}\n' "${token}" > /docker/config.json
     - name: sign
       image: ghcr.io/sigstore/cosign/cosign:v3.1.7
       env:
         - name: COSIGN_PASSWORD
           value: ""
         - name: DOCKER_CONFIG
-          value: /tmp/docker
+          value: /docker
       volumeMounts:
         - name: cosign-key
           mountPath: /cosign
           readOnly: true
-        - name: zot-token
-          mountPath: /var/run/secrets/zot
+        - name: docker-config
+          mountPath: /docker
           readOnly: true
-      script: |
-        #!/bin/sh
-        set -eu
-        mkdir -p "${DOCKER_CONFIG}"
-        token="$(cat /var/run/secrets/zot/token)"
-        printf '{"auths":{"zot.nhlabs.org":{"identitytoken":"%s"}}}\n' "${token}" > "${DOCKER_CONFIG}/config.json"
-        digest="$(cat "$(workspaces.source.path)/digest")"
-        [ -n "${digest}" ] || { echo "missing digest" >&2; exit 1; }
-        cosign sign --yes \
-          --key=/cosign/cosign.key \
-          --use-signing-config=false \
-          --new-bundle-format=false \
-          --tlog-upload=false \
-          "$(params.image)@${digest}"
+      args:
+        - sign
+        - --yes
+        - --key=/cosign/cosign.key
+        - --use-signing-config=false
+        - --new-bundle-format=false
+        - --tlog-upload=false
+        - $(params.image)@$(params.digest)
 ---
 apiVersion: tekton.dev/v1
 kind: Pipeline
@@ -149,6 +185,14 @@ spec:
       workspaces:
         - name: source
           workspace: source
+    - name: sign
+      runAfter:
+        - build-sign
+      taskRef:
+        name: portal-sign
+      params:
+        - name: digest
+          value: $(tasks.build-sign.results.image_digest)
 ---
 apiVersion: v1
 kind: ServiceAccount
