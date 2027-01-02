@@ -35,21 +35,23 @@ end_stage
 begin_stage "[2/6] Cleaning local generated files..."
 ./scripts/common.sh clean
 
-if kubectl --request-timeout=10s -n pocket-id get deploy pocket-id >/dev/null 2>&1; then
-  if [[ "${SKIP_BACKUP:-0}" == "1" ]]; then
-    echo "SKIP_BACKUP=1 set; skipping Pocket ID backup."
-  else
-    echo "Backing up Pocket ID state before reset..."
-    "${SCRIPT_DIR}/pocket-id-state.sh" backup || {
-      echo "Error: Pocket ID backup failed; aborting reset (set SKIP_BACKUP=1 to bypass)." >&2
-      exit 1
-    }
+if [[ "${SKIP_BACKUP:-0}" == "1" ]]; then
+  echo "SKIP_BACKUP=1 set; skipping Pocket ID backup."
+else
+  if ! kubectl --request-timeout=10s -n pocket-id get deploy pocket-id >/dev/null 2>&1; then
+    echo "Error: cannot reach pocket-id deployment to back up state; aborting reset (set SKIP_BACKUP=1 to bypass)." >&2
+    exit 1
   fi
+  echo "Backing up Pocket ID state before reset..."
+  "${SCRIPT_DIR}/pocket-id-state.sh" backup || {
+    echo "Error: Pocket ID backup failed; aborting reset (set SKIP_BACKUP=1 to bypass)." >&2
+    exit 1
+  }
 fi
 end_stage
 
 begin_stage "[3/6] Resetting Talos nodes (WIPE_DATA=${WIPE_DATA:-1})..."
-WIPE_DATA="${WIPE_DATA:-1}" "${SCRIPT_DIR}/reset.sh"
+FORCE=1 WIPE_DATA="${WIPE_DATA:-1}" "${SCRIPT_DIR}/reset.sh"
 end_stage
 
 begin_stage "[4/6] Waiting for nodes to reboot into maintenance mode (port 50000)..."
@@ -57,12 +59,12 @@ sleep 20
 rm -f dhcp_data.sh
 for attempt in $(seq 1 30); do
   "${SCRIPT_DIR}/setup.sh" || true
-  if [[ -f dhcp_data.sh ]] && ! grep -q "<not found>" dhcp_data.sh; then
+  if [[ -f dhcp_data.sh ]] && ! grep -Eq '<(not found|missing)>' dhcp_data.sh; then
     source ./dhcp_data.sh
     all_up=1
     for pair in "${dhcp_data[@]}"; do
       IFS=":" read -r _ i <<< "${pair}"
-      if ! nc -z -w 2 "${network}${i}" 50000 2>/dev/null; then
+      if [[ ! "${i}" =~ ^[0-9]+$ ]] || ! nc -z -w 2 "${network}${i}" 50000 2>/dev/null; then
         all_up=0
       fi
     done
