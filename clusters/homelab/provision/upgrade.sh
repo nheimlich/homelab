@@ -2,6 +2,8 @@
 set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
+[[ -n "${KUBECONFIG:-}" || ! -f "${HOME}/.kube/config.admin" ]] || export KUBECONFIG="${HOME}/.kube/config.admin"
+[[ -n "${TALOSCONFIG:-}" || ! -f "${HOME}/.talos/config.admin" ]] || export TALOSCONFIG="${HOME}/.talos/config.admin"
 
 BUMP="${BUMP:-0}"
 for arg in "$@"; do
@@ -67,7 +69,7 @@ CUR_TALOS=$(talosctl version --short -n "${NODE}" -e "${NODE}" 2>/dev/null | awk
 CUR_K8S=$(kubectl get --raw /version 2>/dev/null | sed -nE 's/.*"gitVersion": "v?([0-9.]+).*/\1/p' | head -n1 || true)
 
 check_upgrade "Talos" "siderolabs/talos" "${CUR_TALOS}" \
-  "talosctl upgrade -i ${INSTALLER_BASE}:vVERSION --context ${CTX} --wait=false --drain=false"
+  "ta upgrade -i ${INSTALLER_BASE}:vVERSION --context ${CTX} --wait=false --drain=false"
 
 check_upgrade "K8s" "siderolabs/kubelet" "${CUR_K8S}" \
-  "talosctl upgrade-k8s --context ${CTX} --to vVERSION --nodes ${NODE}"
+  "ta upgrade-k8s --context ${CTX} --to vVERSION --nodes ${NODE}"

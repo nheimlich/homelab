@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+[[ -n "${KUBECONFIG:-}" || ! -f "${HOME}/.kube/config.admin" ]] || export KUBECONFIG="${HOME}/.kube/config.admin"
+
 REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 BACKUP_DIR="${REPO_ROOT}/tofu/.ic_state/homelab/pocket-id"
 ZIP_FILE="${BACKUP_DIR}/pocket-id.zip"
