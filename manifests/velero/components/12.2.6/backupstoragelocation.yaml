@@ -11,6 +11,7 @@ metadata:
 spec:
   provider: aws
   accessMode: ReadWrite
+  default: true
   objectStorage:
     bucket: "velero-backups"
   config:

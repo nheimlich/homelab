@@ -12,5 +12,26 @@ spec:
       - perses
       - victoria-metrics
       - victoria-logs
+      - zot
+      - spire-system
+    snapshotVolumes: false
+    defaultVolumesToFsBackup: true
+---
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: homelab-weekly
+  namespace: velero
+spec:
+  schedule: "0 4 * * 0"
+  template:
+    ttl: 720h0m0s
+    includedNamespaces:
+      - pocket-id
+      - perses
+      - victoria-metrics
+      - victoria-logs
+      - zot
+      - spire-system
     snapshotVolumes: false
     defaultVolumesToFsBackup: true

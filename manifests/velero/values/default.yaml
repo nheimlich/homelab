@@ -22,6 +22,7 @@ configuration:
   uploaderType: kopia
   backupStorageLocation:
     - name: default
+      default: true
       provider: aws
       bucket: velero-backups
       config:
