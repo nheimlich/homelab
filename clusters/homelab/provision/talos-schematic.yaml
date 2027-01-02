@@ -1,0 +1,8 @@
+customization:
+  bootloader: sd-boot
+  systemExtensions:
+    officialExtensions:
+      - siderolabs/amd-ucode
+      - siderolabs/amdgpu
+      - siderolabs/nvme-cli
+      - siderolabs/realtek-firmware
