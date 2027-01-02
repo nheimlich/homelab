@@ -1,22 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
-source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/config.sh"
 
-REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../../../" && pwd)"
+
+JWKS_TMP="$(mktemp)"
+secrets_ok=0
+cleanup() {
+  rm -f "${JWKS_TMP}"
+  if [[ "${secrets_ok}" -eq 0 ]]; then
+    rm -f secrets.yaml
+  fi
+}
+trap cleanup EXIT
 
 (
   umask 077
   gcloud secrets versions access latest --secret=talos-secrets --project="${gcp_project_id}" > secrets.yaml
 )
 
-JWKS_TMP="$(mktemp)"
 "${REPO_ROOT}/scripts/gen-oidc-jwk" secrets.yaml "${JWKS_TMP}" > /dev/null
 if ! cmp -s "${JWKS_TMP}" "${REPO_ROOT}/oidc/openid/v1/jwks"; then
   echo "Error: OIDC JWKS is out of date. Regenerate and sync to the site repo: scripts/gen-oidc-jwk <secrets.yaml> oidc/openid/v1/jwks" >&2
-  rm -f "${JWKS_TMP}"
   exit 1
 fi
-rm -f "${JWKS_TMP}"
+secrets_ok=1
 
 generate_configs() {
   mkdir -p configs/patches
@@ -95,11 +104,36 @@ content: |
     discard_unpacked_layers = false
 ---
 apiVersion: v1alpha1
+kind: TimeSyncConfig
+enabled: true
+bootTimeout: 2m
+ntp:
+  useNTS: true
+  servers:
+    - time.cloudflare.com
+    - nts.netnod.se
+---
+apiVersion: v1alpha1
+kind: ResolverConfig
+nameservers:
+  - address: 1.1.1.1
+  - address: 1.0.0.1
+---
+apiVersion: v1alpha1
 kind: KubeletConfig
 image: "ghcr.io/siderolabs/kubelet:${kubernetes_version}"
 defaultRuntimeSeccompProfileEnabled: true
 config:
   serverTLSBootstrap: true
+  containerLogMaxSize: 50Mi
+  containerLogMaxFiles: 5
+  systemReserved:
+    cpu: 100m
+    memory: 512Mi
+  evictionHard:
+    memory.available: 256Mi
+    nodefs.available: 10%
+    imagefs.available: 10%
 ---
 apiVersion: v1alpha1
 kind: UnattendedInstallConfig
@@ -264,6 +298,15 @@ manifest: |-
         containers:
         - name: bootstrap-install
           image: alpine/curl:8.24.0
+          securityContext:
+            allowPrivilegeEscalation: false
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
           volumeMounts:
           - name: bootstrap-log
             mountPath: /var/log/bootstrap
@@ -296,7 +339,7 @@ manifest: |-
                 sleep 2
               done
 
-              apk update && apk add --no-cache git kubectl kustomize helm
+              apk update && apk add --no-cache git kubectl kustomize
 
               rm -rf /repo
               retry git clone -b main --single-branch https://github.com/nheimlich/homelab.git /repo
@@ -355,6 +398,7 @@ configuration:
 OIDC_EOF
     fi
     talosctl machineconfig patch controlplane.yaml --patch @configs/patches/"${n}".patch --output configs/"${n}".yaml
+    talosctl validate --config configs/"${n}".yaml --mode metal
   done
 }
 generate_configs
