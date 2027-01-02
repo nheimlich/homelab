@@ -21,7 +21,7 @@ spec:
         app.kubernetes.io/instance: falco
       annotations:
         checksum/config: 667b8582d2a1fca530ffb70542b495a8d98273e173bf1e5278e7bef694fc1492
-        checksum/rules: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+        checksum/rules: 48748e57b4ea16ffa3de5c7dd45b8f19cd6444c2480609acb98bf6f6fedd7eaf
         checksum/certs: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
         container.apparmor.security.beta.kubernetes.io/falco: unconfined
     spec:
@@ -124,6 +124,8 @@ spec:
             - mountPath: /etc/falco/falco.yaml
               name: falco-yaml
               subPath: falco.yaml
+            - mountPath: /etc/falco/rules.d
+              name: rules-volume
         - name: falcoctl-artifact-follow
           image: docker.io/falcosecurity/falcoctl:0.14.3
           imagePullPolicy: IfNotPresent
@@ -232,5 +234,8 @@ spec:
             items:
             - key: falco.yaml
               path: falco.yaml
+        - name: rules-volume
+          configMap:
+            name: falco-rules
   updateStrategy:
     type: RollingUpdate

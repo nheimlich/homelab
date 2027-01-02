@@ -19,6 +19,15 @@ falco:
   syslog_output:
     enabled: false
 
+customRules:
+  homelab-exceptions.yaml: |-
+    - rule: Drop and execute new binary in container
+      append: true
+      condition: >-
+        and not (proc.exepath in (/opt/cni/bin/multus-shim, /hostroot/opt/cni/bin/cilium-cni)
+                 or proc.exe in (/opt/cni/bin/multus-shim, /opt/cni/bin/cilium-cni))
+        and not (proc.exepath = /check and proc.aname[2] = buildctl-daemon)
+
 falcosidekick:
   enabled: false
 
