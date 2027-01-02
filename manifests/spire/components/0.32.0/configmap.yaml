@@ -21,22 +21,17 @@ data:
       "jwt_issuer": "https://oidc-discovery.nhlabs.org",
       "log_format": "text",
       "log_level": "info",
-      "serving_cert_file": {
-        "addr": ":8443",
-        "cert_file_path": "/certs/tls.crt",
-        "key_file_path": "/certs/tls.key"
+      "serving_cert_source": {
+        "workload_api": {
+          "addr": ":8443",
+          "socket_path": "/spiffe-workload-api/spire-agent.sock"
+        }
       },
       "workload_api": {
         "socket_path": "/spiffe-workload-api/spire-agent.sock",
         "trust_domain": "nhlabs.org"
       }
     }
-  spiffe-helper.conf: |
-    agent_address = "/spiffe-workload-api/spire-agent.sock"
-    cert_dir = "/certs"
-    svid_file_name = "tls.crt"
-    svid_key_file_name = "tls.key"
-    svid_bundle_file_name = "ca.pem"
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -192,7 +187,6 @@ data:
         "audit_log_enabled": false,
         "bind_address": "0.0.0.0",
         "bind_port": "8081",
-        "ca_key_type": "rsa-2048",
         "ca_subject": [
           {
             "common_name": "example.org",
@@ -246,7 +240,7 @@ data:
       labels:
         app.kubernetes.io/name: server
         app.kubernetes.io/instance: spire
-        app.kubernetes.io/version: "1.15.5"
+        app.kubernetes.io/version: "1.17.0"
     metrics:
       bindAddress: 0.0.0.0:8082
     health:

@@ -7,7 +7,7 @@ metadata:
   labels:
     app.kubernetes.io/name: spiffe-csi-driver
     app.kubernetes.io/instance: spire
-    app.kubernetes.io/version: "0.2.7"
+    app.kubernetes.io/version: "0.4.0"
 spec:
   selector:
     matchLabels:
@@ -28,7 +28,7 @@ spec:
       containers:
         # This is the container which runs the SPIFFE CSI driver.
         - name: spiffe-csi-driver
-          image: "ghcr.io/spiffe/spiffe-csi-driver:0.2.7"
+          image: "ghcr.io/spiffe/spiffe-csi-driver:0.4.0"
           imagePullPolicy: IfNotPresent
           args: [
             "-workload-api-socket-dir", "/spire-agent-socket",
@@ -68,7 +68,7 @@ spec:
         # of all the little details required to register a CSI driver with
         # the kubelet.
         - name: node-driver-registrar
-          image: "registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.15.0"
+          image: "registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.18.1"
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -135,7 +135,7 @@ metadata:
   labels:
     app.kubernetes.io/name: "agent"
     app.kubernetes.io/instance: "spire"
-    app.kubernetes.io/version: "1.15.5"
+    app.kubernetes.io/version: "1.17.0"
     app.kubernetes.io/component: "default"
 spec:
   selector:
@@ -150,7 +150,7 @@ spec:
   template:
     metadata:
       annotations:
-        kubectl.kubernetes.io/default-container: spire-agent
+        kubectl.kubernetes.io/default-container: "spire-agent"
         checksum/config: "6dd21c95223c53e0b5a7da397326a34891ed4c694912e3e630bc989ad6c654c5"
       labels:
         app.kubernetes.io/name: "agent"
@@ -169,7 +169,7 @@ spec:
       priorityClassName: system-node-critical
       initContainers:
         - name: ensure-alternate-names
-          image: "cgr.dev/chainguard/bash:latest@sha256:90041f375e30f41aa7e0390075d8a69dc61900771d52fa98d63ee5d03d866a58"
+          image: "cgr.dev/chainguard/bash:latest@sha256:0228a1e2e96ec816af113aaa4b5db694d54bd194b337743c285cb720e5649ca5"
           imagePullPolicy: "IfNotPresent"
           command: ["sh", "-xc"]
           args:
@@ -192,7 +192,7 @@ spec:
             runAsUser: 0
             runAsGroup: 0
         - name: fsgroupfix
-          image: "cgr.dev/chainguard/bash:latest@sha256:90041f375e30f41aa7e0390075d8a69dc61900771d52fa98d63ee5d03d866a58"
+          image: "cgr.dev/chainguard/bash:latest@sha256:0228a1e2e96ec816af113aaa4b5db694d54bd194b337743c285cb720e5649ca5"
           imagePullPolicy: "IfNotPresent"
           command: ["sh", "-c"]
           args:
@@ -216,7 +216,7 @@ spec:
             runAsGroup: 0
       containers:
         - name: "spire-agent"
-          image: "ghcr.io/spiffe/spire-agent:1.15.5"
+          image: "ghcr.io/spiffe/spire-agent:1.17.0"
           imagePullPolicy: "IfNotPresent"
           args: ["-config", "/opt/spire/conf/agent/agent.conf"]
           securityContext:
@@ -276,7 +276,7 @@ spec:
             - serviceAccountToken:
                 path: spire-agent
                 expirationSeconds: 7200
-                audience: spire-server
+                audience: "spire-server"
         - name: spire-agent-socket-dir
           hostPath:
             path: /run/spire/agent-sockets

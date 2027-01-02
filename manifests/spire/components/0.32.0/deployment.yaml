@@ -7,7 +7,7 @@ metadata:
   labels:
     app.kubernetes.io/name: spiffe-oidc-discovery-provider
     app.kubernetes.io/instance: spire
-    app.kubernetes.io/version: "1.15.5"
+    app.kubernetes.io/version: "1.17.0"
 spec:
   replicas: 1
   selector:
@@ -17,7 +17,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/config: d4db483bb1fa0910f8c738851971f65f90a8acd48a75ce7a21d4442194403f20
+        checksum/config: 0cef9c314190a9b9a69cffd34b917d619522097fb693192c9f91f6ade7865bde
       labels:
         app.kubernetes.io/name: spiffe-oidc-discovery-provider
         app.kubernetes.io/instance: spire
@@ -31,35 +31,6 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         runAsGroup: 1000
         runAsUser: 1000
-      initContainers:
-        - name: init
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-              - ALL
-            readOnlyRootFilesystem: true
-            runAsNonRoot: true
-            seccompProfile:
-              type: RuntimeDefault
-          resources:
-            {}
-          image: "ghcr.io/spiffe/spiffe-helper:0.11.0"
-          imagePullPolicy: IfNotPresent
-          args:
-            - -config
-            - /etc/spiffe-helper.conf
-            - -daemon-mode=false
-          volumeMounts:
-            - name: spiffe-workload-api
-              mountPath: /spiffe-workload-api
-              readOnly: true
-            - name: spire-oidc-config
-              mountPath: /etc/spiffe-helper.conf
-              subPath: spiffe-helper.conf
-              readOnly: true
-            - name: certdir
-              mountPath: /certs
       containers:
         - name: spiffe-oidc-discovery-provider
           securityContext:
@@ -71,7 +42,7 @@ spec:
             runAsNonRoot: true
             seccompProfile:
               type: RuntimeDefault
-          image: "ghcr.io/spiffe/oidc-discovery-provider:1.15.5"
+          image: "ghcr.io/spiffe/oidc-discovery-provider:1.17.0"
           imagePullPolicy: IfNotPresent
           args:
             - -config
@@ -109,33 +80,6 @@ spec:
             periodSeconds: 5
           resources:
             {}
-        - name: spiffe-helper
-          resources:
-            {}
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-              - ALL
-            readOnlyRootFilesystem: true
-            runAsNonRoot: true
-            seccompProfile:
-              type: RuntimeDefault
-          image: "ghcr.io/spiffe/spiffe-helper:0.11.0"
-          imagePullPolicy: IfNotPresent
-          args:
-            - -config
-            - /etc/spiffe-helper.conf
-          volumeMounts:
-            - name: spiffe-workload-api
-              mountPath: /spiffe-workload-api
-              readOnly: true
-            - name: spire-oidc-config
-              mountPath: /etc/spiffe-helper.conf
-              subPath: spiffe-helper.conf
-              readOnly: true
-            - name: certdir
-              mountPath: /certs
       volumes:
         - name: spiffe-workload-api
           csi:

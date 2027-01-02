@@ -7,7 +7,7 @@ metadata:
   labels:
     app.kubernetes.io/name: server
     app.kubernetes.io/instance: spire
-    app.kubernetes.io/version: "1.15.5"
+    app.kubernetes.io/version: "1.17.0"
     app.kubernetes.io/component: server
 spec:
   replicas: 1
@@ -21,9 +21,9 @@ spec:
     metadata:
       annotations:
         kubectl.kubernetes.io/default-container: spire-server
-        checksum/config: 935ce16b2473804293f3ccef2a552352d02893f8e093b4ac2e9aefd020aaacc1
+        checksum/config: 9c305e183831fb86e2b9c91d9914dfc08d705cc151c28e47c300dea7b7de5ed1
         checksum/config2: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
-        checksum/config3: d7f57bf081e4c1c5ec56bfad5f456ad6f04eeaa1cd01399bd0ed0133f1e0f6d2
+        checksum/config3: a202d66360c0cc675657d27ae1e4e358b2f6163a392fac1a37dea3372f52fa0f
         checksum/configTornjak: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
       labels:
         app.kubernetes.io/name: server
@@ -52,7 +52,7 @@ spec:
             runAsNonRoot: true
             seccompProfile:
               type: RuntimeDefault
-          image: "ghcr.io/spiffe/spire-server:1.15.5"
+          image: "ghcr.io/spiffe/spire-server:1.17.0"
           imagePullPolicy: IfNotPresent
           args:
             - -expandEnv
@@ -108,7 +108,7 @@ spec:
             runAsNonRoot: true
             seccompProfile:
               type: RuntimeDefault
-          image: "ghcr.io/spiffe/spire-controller-manager:0.8.0"
+          image: "ghcr.io/spiffe/spire-controller-manager:0.8.1"
           imagePullPolicy: IfNotPresent
           args:
             - --config=controller-manager-config.yaml
